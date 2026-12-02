@@ -34,7 +34,7 @@ HINTS = {
     'MODE': 'A = AUTO (the Arduino calculates the sun), M = MATLAB sends it',
     'ST': '0 waiting … 6 done',
     'FLT': '0 = none; stays until a power-cycle',
-    'ERR': '1 = a problem that can go away again; the reason is in Messages',
+    'ERR': '1 = temporary problem (clock, target not taken, or no MATLAB line for 180 s); clears by itself, reason in Messages',
     'IMU': '1 = on, 0 = off',
     'MOV': '1 = the stepper is turning',
     'SUN': 'sun azimuth, degrees from true north',
