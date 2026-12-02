@@ -10,7 +10,7 @@ NO_PROBLEM = 0
 STAGE_DONE = 6
 
 MODES = {'A': 'AUTO', 'M': 'MATLAB'}
-IMU_SWITCH = {1: 'AN', 0: 'AUS'}
+IMU_SWITCH = {1: 'on', 0: 'off'}
 STAGES = {
     0: 'waiting for the right Nano',
     1: 'settling',
@@ -32,8 +32,8 @@ PROBLEM = 'Problem: the panel is not getting new targets. See Messages for the r
 
 POWER_CYCLE = ('Power-cycle: power OFF and unplug the USB cable, do the alignment, then start again '
                '(bridge.py too: it stops when the cable is unplugged).\n'
-               'Alignment with IMU AN: panel upright in the Figure 2 pose, tracker placed roughly south.\n'
-               'Alignment with IMU AUS: panel upright, base turned so the panel faces South.')
+               'Alignment with the IMU switch on: panel upright in the Figure 2 pose, tracker placed roughly south.\n'
+               'Alignment with the IMU switch off: panel upright, base turned so the panel faces South.')
 ALIGN_AGAIN = ('To align again: power OFF and unplug the USB cable, set the panel upright in the '
                'Figure 2 pose, place the tracker roughly south, then start again.')
 
