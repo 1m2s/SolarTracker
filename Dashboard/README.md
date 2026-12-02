@@ -28,7 +28,7 @@ With the bridge running, MATLAB sends the sun position through it, so MATLAB mod
 | Where | What you see |
 |---|---|
 | MATLAB Command Window | `Connected to the bridge (127.0.0.1:5555)`, then every 30 s one `sent: ...` line with the azimuth and elevation, and the Nano's answer under it (`Nano: MATLAB  ...`). No `T:` lines: the script skips them. |
-| Dashboard | Status shows `Mode: MATLAB`. `SUN` and `SEL` in the Values row are the angles MATLAB sent. Messages shows one `MATLAB  ...` line every 30 s. |
+| Dashboard | Status shows `Mode: MATLAB`. Sun direction and Sun height (`SUN`, `SEL`) in the Values block are the angles MATLAB sent. Messages shows one `MATLAB  ...` line every 30 s. |
 | MATLAB, when the bridge is not running | The script stops with `Could not connect to the bridge at 127.0.0.1:5555. Is bridge.py running?` |
 
 The left Nano does not restart when the script connects, so the start sequence does not run again.
@@ -36,17 +36,20 @@ The left Nano does not restart when the script connects, so the start sequence d
 While the bridge runs it holds the USB port: `AusgabeSonnenstandSerial.m` and the PlatformIO monitor cannot open it. Stop the bridge first (Ctrl+C in Terminal 1) to use them.
 
 Stop the script with Ctrl+C in MATLAB, then type `clear s`. The bridge and the dashboard keep running.
+
 ## The page
+
+The page loads the fonts Inter and JetBrains Mono from Google Fonts. Without internet the browser uses its own fonts; everything else works the same.
 
 | Part | What it shows |
 |---|---|
-| Bridge | Whether the dashboard is connected to `bridge.py`. |
+| Header (top right) | Two badges: whether the dashboard is connected to `bridge.py` (green or red dot), and whether telemetry is arriving (`Live telemetry`, or `No telemetry · last known values` after 3 s without a `T:` line). |
 | Status | The place to look when something is wrong. One line with mode, IMU switch and start sequence, and the fault. Three more lines appear in red only when needed: what to do after a fault, the problem line while `ERR=1`, and the warning that the compass reads more than 5° away from power-on. Grey = no telemetry line for 3 s, the text is the last one known. |
 | Panel | Panel voltage `U` in volts, current `I` in amps and power `P` in watts, calculated from `A0` and `A1`. A `?` means there is no reading (no finished sum yet, or after a fault). Grey = last known values. With nothing plugged into the USB socket, the small current and power shown are measurement noise. |
 | Compass | Panel direction, sun, compass reading now and direction at power-on. |
-| Values | The raw values of the telemetry line. Grey = old or never received. |
+| Values | Top right. Every key of the telemetry line in its own tile, in words or with its unit (`IMU=1` shows as IMU switch `on`, `A0` as the panel voltage in V). Hovering over a tile shows the raw flag and what it means, for example `IMU=1 · 1 = on, 0 = off`. Grey = old or never received. |
 | Side view | The tracker seen from the side: the panel tilted by `EL` (0° = upright, 90° = flat) and the height of the sun `SEL`, both on a scale from 0° (the horizon) to 90° (straight up). Below the horizon the sun is an empty circle at 0°. The tilt is the last target the right Nano took, not a measured angle. The view compares heights only; the compass shows whether the panel is turned towards the sun. Grey = last known values. |
-| Top view | The tracker seen from above with north up, on the same circle as the compass: the base plate as it stands on the ground (its board side faces the direction `PAN`), the panel as a bar with an arrow showing where it faces now, and the sun. The base is only drawn with the IMU switch AN, because `PAN` is only measured then. The panel direction comes from `AZ`, the last target the right Nano took, not a measured angle. Grey = last known values. |
+| Top view | The tracker seen from above with north up, on the same circle as the compass: the base plate as it stands on the ground (its board side faces the direction `PAN`), the panel as a bar with an arrow showing where it faces now, and the sun. The base is only drawn with the IMU switch on, because `PAN` is only measured then. The panel direction comes from `AZ`, the last target the right Nano took, not a measured angle. Grey = last known values. |
 | Graphs | Panel voltage, current and power over the last 10 minutes, one point per telemetry line. The axes are fixed (0 to 15 V, 0 to 1.5 A, 0 to 15 W), so the noise stays small. A break in a line means there was no reading. The graphs start empty every time `app.py` starts. |
 | Today | An estimate of the energy of the whole day in Wh and kWh, with a graph of the day: the clear-sky model (dashed line), the estimated power and the estimated energy. The measured power of the last 10 minutes is compared with the model, and the model for the whole day is scaled by that. Estimate, not measured: it holds only if the sky and the load stay as they are now. There is no estimate (`E ≈ ? Wh`) without a power reading, with nothing plugged into the USB socket (current below 0.05 A) or with the sun lower than 10°; the dashed model line is still drawn. |
 | Messages | Every line from the Nano except the `T:` lines. The reason for a problem line is here. |
@@ -64,6 +67,7 @@ Stop the script with Ctrl+C in MATLAB, then type `clear s`. The bridge and the d
 | `sideview.py` | Draws the side view (panel tilt and sun height) as an SVG picture. |
 | `topview.py` | Draws the top view (base plate, panel and sun with north up) as an SVG picture. |
 | `status.py` | Turns the codes `MODE`, `IMU`, `ST`, `FLT` and `ERR` into words for the Status block: the status line, what to do after a fault, the problem line and the moved-warning. |
+| `readable.py` | Turns every key of the telemetry line into a title, a value in words or with its unit, and a hint with the raw flag, for the Values tiles. |
 | `power.py` | Turns the sums `A0` and `A1` into volts, amps and watts for the Panel block. |
 | `history.py` | Keeps the last 10 minutes of volts, amps and watts for the graphs, one point per telemetry line. In memory only. |
 | `sun.py` | How high the sun stands over Weingarten at a given day and time. The same maths as the left Nano uses, only the height (elevation). |
@@ -79,7 +83,7 @@ Inside `Dashboard/`, with the environment active:
 pytest
 ```
 
-The last line should say that all tests passed, for example `144 passed`.
+The last line should say that all tests passed, for example `153 passed`.
 
 ## Telemetry line
 
@@ -97,11 +101,11 @@ Pairs of `key=value`, separated by one space. A key without a valid value is lef
 | `ST` | Start sequence | 0 waiting, 1 settling, 2 measuring, 3 aiming, 4 turning, 5 holding, 6 done |
 | `FLT` | Fault (stays until a power-cycle) | 0 none, 1 right Nano not answering, 2 IMU switch moved, 3 compass, 5 turn too long (4 is not used any more) |
 | `ERR` | Problem that can go away again: clock problem, target not taken by the right Nano, or no MATLAB line for 180 s. The LED blinks fast; the Status block shows a problem line and the message log says which one. | 1 = yes, 0 = no |
-| `IMU` | IMU switch | 1 = AN, 0 = AUS |
+| `IMU` | IMU switch | 1 = on, 0 = off |
 | `MOV` | Stepper moving | 1 = yes, 0 = no |
 | `SUN` | Sun azimuth, last value calculated (AUTO) or received (MATLAB) | degrees from true north, 1 decimal |
 | `SEL` | Sun elevation, same source | degrees, 1 decimal |
-| `PAN` | Direction the panel faced at power-on, measured in the start sequence. Only with IMU AN. | degrees from true north, 1 decimal |
+| `PAN` | Direction the panel faced at power-on, measured in the start sequence. Only with the IMU switch on. | degrees from true north, 1 decimal |
 | `HDG` | The same direction measured now (live compass, display only). Left out while the stepper moves, during the start sequence and after a failed read. | degrees from true north, 1 decimal |
 | `AZ` | Azimuth last sent to the right Nano. 180 = the direction at power-on. | degrees, steps of 2 |
 | `EL` | Elevation last sent to the right Nano. 0 = panel upright. | degrees |
@@ -110,20 +114,22 @@ Pairs of `key=value`, separated by one space. A key without a valid value is lef
 
 ### What the dashboard calculates
 
-Direction the panel faces now, with IMU AN:
+Direction the panel faces now, with the IMU switch on:
 
 $$\text{panel}_{\text{now}} = \text{PAN} + (\text{AZ} - 180^\circ)$$
 
-With IMU AUS the panel was placed facing South by hand, so $\text{panel}_{\text{now}} = \text{AZ}$.
+With the IMU switch off the panel was placed facing South by hand, so $\text{panel}_{\text{now}} = \text{AZ}$.
 
 If `HDG` and `PAN` differ by more than 5°, the tracker was moved after power-on (or something disturbs the compass). The Status block then shows a warning.
 
 The left Nano asks the right Nano once per second. The right Nano finishes a new sum about every second (about every 2 s while the stepper turns), so a sum can show up twice. Sum ÷ 16 is the average reading, 0 to 1023.
+
 Panel voltage, current and power (`power.py`), with $U_{\text{ref}} = 5.0\ \text{V}$ (the Nano's reference voltage, assumed, not measured yet):
 
 $$U = \frac{\text{A0}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{10\ \text{k}\Omega + 2.2\ \text{k}\Omega}{2.2\ \text{k}\Omega} \qquad I = \frac{\text{A1}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{1}{\tfrac{1}{3}\ \Omega} \qquad P = U \cdot I$$
 
 With nothing plugged into the USB socket no current flows. Pin A1 still reads a little then: a current up to about 0.05 A, and the power that goes with it, is measurement noise.
+
 ### Planned keys (right Nano, later)
 
 | Key | Meaning |
