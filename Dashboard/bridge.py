@@ -94,7 +94,7 @@ def main() -> None:
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((HOST, TCP_PORT))
     server.listen()
-    print(f'bridge: waiting for programs on {HOST}:{TCP_PORT}')
+    print(f'bridge: waiting for programs on TCP port {TCP_PORT} (not a web page; the dashboard is http://127.0.0.1:8080)')
 
     try:
         while True:
