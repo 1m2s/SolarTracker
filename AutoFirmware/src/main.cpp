@@ -27,8 +27,6 @@ static const uint16_t AZIMUTH_DEG_PER_COUNT = 2u;
 
 static const uint32_t MS_PER_S = 1000uL;
 
-static const float ACCEL_COUNTS_PER_G = 16384.0f;
-
 static ThreeWire rtcWire(PIN_RTC_DAT, PIN_RTC_CLK, PIN_RTC_RST);
 static RtcDS1302<ThreeWire> Rtc(rtcWire);
 
@@ -260,8 +258,7 @@ static float headingFromRaw(const ImuRaw &raw)
     float magY = 0.0f;
     float magZ = 0.0f;
     magCalibrated(raw.magX, raw.magY, raw.magZ, magX, magY, magZ);
-    return tiltHeading((float)raw.accelX / ACCEL_COUNTS_PER_G,
-                       (float)raw.accelY / ACCEL_COUNTS_PER_G, magX, magY, magZ);
+    return compassHeading(magX, magY);
 }
 static void fieldFromRaw(const ImuRaw &raw, float &fieldXY, float &fieldZ)
 {
