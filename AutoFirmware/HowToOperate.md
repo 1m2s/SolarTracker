@@ -31,31 +31,31 @@ The right Nano has no home position. Wherever the mast stands at power-on is its
 
    ![Panel start pose for IMU mode](../images/figure2.png)
 
-4. Place the whole tracker so the panel faces **roughly South**. The exact direction doesn't matter: the start sequence turns the panel up to half a turn to face South. Roughly South keeps the turns short.
-5. Keep the base level.
-6. Keep magnets, metal and laptops at least 1 m away from the IMU. Best outdoors: indoors the building weakens the magnetic field and the panel can end up tens of degrees away from South. Outdoors it was within about ±2°.
+4. Place the whole tracker so the panel faces **roughly South** (within about 50°). The start sequence turns the panel the rest of the way. Further away from South the tracker still follows the sun, but once a day the panel makes one full turn back: at the moment the sun passes behind the direction the panel had at power-on.
+5. Keep the base level (phone level app, within about 1°). The compass heading has no tilt correction: on a base tilted by 2° it can be about 4° off.
+6. Keep magnets, metal and laptops at least 1 m away from the IMU. Indoors, metal in the room (table frames, radiators, the building) can bend the magnetic field. On 1 Dec 2026 the panel ended at South at good spots and about 30° away at a bad one (judged by eye), the same every time at that spot. So start at a spot that is known to be good, and at a new spot do one test start and check where the panel ends. A full start sequence was never run outdoors.
 
 ## Start
 
 1. Do the alignment for the IMU switch position.
 2. Set the mode switch (AUTO or MATLAB).
-3. Connect the charged power bank and turn the power ON.
-4. Optional: connect the Mac by USB to the left Nano and watch the messages:
+3. Unplug the USB cable from the left Nano (USB alone also powers both Nanos). Connect the charged power bank and turn the power ON.
+4. To watch the tracker on the Mac, plug the USB cable into the left Nano now and open the port **within about 25 s of power-on**: start the bridge (commands in [`../Dashboard/README.md`](../Dashboard/README.md)) or the monitor:
    ```bash
    cd AutoFirmware
    pio device monitor
    ```
-   Opening the monitor restarts the left Nano, so the start sequence runs again. The right Nano keeps its position, so this is fine.
+   Opening the port restarts the left Nano, so the start sequence begins again. In the first 25 s that is fine: the compass is still measuring and nothing has moved. **With IMU AN, don't open the port later than that.** The left Nano would measure again with the motor powered and the panel turned, and the panel can end up somewhere else. If you were too late, leave the port closed or power-cycle and start again.
 5. Right after the start the left Nano prints `IMU switch AN` or `IMU switch AUS`. It remembers this position until the next power-off.
 
-### Start sequence with IMU AN (about 20 s, LED off)
+### Start sequence with IMU AN (about 30 to 50 s, LED off)
 
 **Don't touch the tracker during this.**
 
 | Step | Time | What happens |
 |---|---|---|
 | Settle | 3 s | nothing moves |
-| Measure | 10 s | the compass is read about 200 times and averaged |
+| Measure | 25 s | the compass is read about 536 times and averaged |
 | Turn | up to 20 s | the panel turns to South |
 | Hold | 3 s | the panel stays at South |
 | Running | – | normal AUTO or MATLAB mode |
@@ -76,14 +76,14 @@ Only one program can use the USB port, so there are two ways.
 
 #### With the dashboard (bridge running)
 
-1. Start the bridge inside `Dashboard/` (commands in [`../Dashboard/README.md`](../Dashboard/README.md)). Like the monitor, starting the bridge restarts the left Nano, so the start sequence runs again.
+1. Start the bridge inside `Dashboard/` (commands in [`../Dashboard/README.md`](../Dashboard/README.md)). Like the monitor, starting the bridge restarts the left Nano, so with IMU AN start it within about 25 s of power-on (see Start, step 4).
 2. Open `MatlabSerial/AusgabeSonnenstandBridge.m` and click Run. There is no port to set, and the Nano does not restart.
 3. MATLAB sends the sun angle every 30 s. Stop with Ctrl+C, then type `clear s`. The bridge keeps running.
 
 #### Without the dashboard (USB directly)
 
 1. Close the PlatformIO monitor and stop `bridge.py` (Ctrl+C in its terminal).
-2. Open `MatlabSerial/AusgabeSonnenstandSerial.m`, set `port` (find it with `serialportlist("available")`), click Run. Opening the port restarts the left Nano.
+2. Open `MatlabSerial/AusgabeSonnenstandSerial.m`, set `port` (find it with `serialportlist("available")`), click Run. Opening the port restarts the left Nano, so with IMU AN click Run within about 25 s of power-on (see Start, step 4).
 3. MATLAB sends the sun angle every 30 s. Stop with Ctrl+C, then type `clear s`.
 
 **Never run the old `AusgabeSonnenstand.m` on this Nano.** Its `arduino()` call replaces AutoFirmware with MATLAB's own firmware.
@@ -115,8 +115,8 @@ You can also type angles by hand in the PlatformIO monitor: `azimuth elevation`,
 | `Hybrid firmware, SEND_I2C = ON` | Left Nano started | – |
 | `IMU switch AN` / `IMU switch AUS` | IMU switch read at the start | – |
 | `START   hands off, measuring in 3 s` | Start sequence began (IMU AN) | Don't touch the tracker. |
-| `START   measuring 10 s` | Compass is being read | – |
-| `START   reads=...  h=...  panel=...  south=...  ack=0/0` | Result: `panel` = where the panel faced at power-on, `south` = where it turns to | – |
+| `START   measuring 25 s` | Compass is being read | – |
+| `START   reads=...  field=...  z=...  h=...  panel=...  south=...  ack=0/0` | Result: `reads` = good compass reads, `field` and `z` = strength of the magnetic field across and down (no unit), `h` = direction of the sensor, `panel` = where the panel faced at power-on, `south` = where it turns to | – |
 | `START   motor stopped -> hold 3 s` | Panel reached South | – |
 | `START   done -> running` | Start sequence finished | – |
 | `AUTO    <time>  az=...  el=...  ack=0/0` | IMU AUS: sun angle sent; `ack=0/0` = the right Nano got both bytes | – |
@@ -129,11 +129,12 @@ You can also type angles by hand in the PlatformIO monitor: `azimuth elevation`,
 | `MATLAB  ignored: startup not finished` | Line came during the start sequence | Wait until `START   done -> running`. |
 | `MATLAB  ignored: fault -> power-cycle` | Line came after a fault | Power-cycle. |
 | `MATLAB  timeout -> panel stays` | No good line for 180 s | Restart the MATLAB script. The panel keeps its position. |
-| `line too long -> ignored` | Serial line too long | Check what is sent. |
+| `line too long -> ignored` | Serial line too long | Check what is sent. Everything a program sends to the bridge's port 5555 goes to the Nano, also a web browser opened on that port (the dashboard is on port 8080). |
 | `START   no good compass reads -> power-cycle` | The compass gave no usable reading | Check the IMU cable, power-cycle. |
 | `START   turn not finished -> power-cycle` | The turn to South took longer than 20 s | Check the motor and the right Nano, power-cycle. |
 | `right Nano not answering -> power-cycle` | Right Nano did not answer within 5 s of the start | Check the right Nano and the I2C wires, power-cycle. |
-| `IMU switch moved -> power-cycle` | IMU switch changed while running | Do the alignment for the new position, power-cycle. |
+| `IMU switch answer differs -> asking again` | One answer of the right Nano showed the other IMU switch position | Nothing; the next answer a second later decides. Once in a while is a bus glitch. |
+| `IMU switch moved -> power-cycle` | Two answers in a row showed the other IMU switch position | Do the alignment for the new position, power-cycle. |
 | `FAULT   az=180.0000  el=0.0000 ... PARK` | Park after any fault | Read the message above it. |
 | `T:MODE=A ST=6 FLT=0 ...` | Telemetry for the dashboard, once per second | Nothing. The keys are explained in [`../Dashboard/README.md`](../Dashboard/README.md). To switch it off, set `SEND_TELEMETRY = false` in `include/config/Settings.h`. |
 
