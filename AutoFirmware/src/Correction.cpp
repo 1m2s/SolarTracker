@@ -1,6 +1,5 @@
 #include "Correction.h"
 #include "config/Calibration.h"
-#include "config/Settings.h"
 #include <math.h>
 
 static const float FULL_TURN_DEG = 360.0f;
@@ -26,26 +25,4 @@ float panelHeading(float sensorHeadingDeg)
 float correctedAzimuth(float sunAzimuthDeg, float panelHeadingDeg)
 {
     return wrapDeg(sunAzimuthDeg - panelHeadingDeg + HALF_TURN_DEG);
-}
-
-float edgeRule(float lastSentDeg, float newDeg)
-{
-    bool lastNearTop      = lastSentDeg >= (FULL_TURN_DEG - EDGE_MARGIN_DEG);
-    bool lastNearBottom   = lastSentDeg < EDGE_MARGIN_DEG;
-    bool newJustPastZero  = newDeg < EDGE_MARGIN_DEG;
-    bool newJustBelow360  = newDeg > (FULL_TURN_DEG - EDGE_MARGIN_DEG);
-
-    if (lastNearTop && newJustPastZero) {
-        return lastSentDeg;
-    }
-    if (lastNearBottom && newJustBelow360) {
-        return lastSentDeg;
-    }
-    return newDeg;
-}
-
-bool needsResend(float lastSentDeg, float newDeg)
-{
-    float differenceDeg = fabsf(newDeg - lastSentDeg);
-    return differenceDeg >= RESEND_DEG;
 }

@@ -26,14 +26,6 @@ enum StatusResult : uint8_t {
     RESULT_IGNORED   = 5
 };
 
-enum CompassResult : uint8_t {
-    COMPASS_OK           = 0,
-    COMPASS_BAD_IGNORED  = 1,
-    COMPASS_FAILED       = 2,
-    COMPASS_STILL_FAILED = 3,
-    COMPASS_RECOVERED    = 4
-};
-
 enum StartupState : uint8_t {
     STARTUP_WAITING   = 0,
     STARTUP_SETTLING  = 1,
@@ -69,15 +61,6 @@ struct Controller {
     uint32_t     startMs;
     uint32_t     lastStatusMs;
     bool         askNow;
-    uint8_t      badReads;
-    uint8_t      goodReads;
-    bool         compassFailed;
-    bool         hasHeading;
-    float        headingDeg;
-    float        lastSentDeg;
-    float        sunAzimuthDeg;
-    float        sunElevationDeg;
-    bool         sunValid;
     StartupState startup;
     uint32_t     startupMs;
     float        panelDeg;
@@ -110,18 +93,6 @@ bool ctrlStatusDue(Controller &controller, uint32_t nowMs);
 StatusResult ctrlStatus(Controller &controller, bool answered, uint8_t status, uint32_t nowMs);
 
 bool ctrlBlocked(const Controller &controller);
-
-CompassResult ctrlCompassRead(Controller &controller, bool readOk, float headingDeg);
-
-bool ctrlCompassUsable(const Controller &controller);
-
-void ctrlSunAngles(Controller &controller, float azimuthDeg, float elevationDeg, bool parked);
-
-void ctrlSendDone(Controller &controller, uint32_t nowMs, float sentAzimuthDeg, bool ackOk);
-
-bool ctrlReadCompass(const Controller &controller, uint8_t status);
-
-bool ctrlResendAllowed(const Controller &controller);
 
 StartupStep ctrlStartupStep(Controller &controller, uint32_t nowMs);
 

@@ -46,12 +46,6 @@ const uint32_t ALIGN_TURN_MAX_MS = 20000uL;
 const bool SEND_TELEMETRY = true;
 const uint32_t TELEMETRY_INTERVAL_MS = 1000uL;
 
-const uint8_t COMPASS_FAIL_READS    = 3u; //3bad compass readings in a row then compassfailed and park (Controller.cpp185,191)
-const uint8_t COMPASS_RECOVER_READS = 3u; //3good readings in arow then it recovers and tracking continues(Controller.cpp171,177)
-
-const float RESEND_DEG      = 6.0f; //if someone turns the baseand the corrected angle changes by 6deg or more then send again(small changes ignored due to noise)(Correction.cpp50)
-const float EDGE_MARGIN_DEG = 10.0f; //Edge rule around 0/360(North) only switch once the new angle passes 10deg this stops themast from fliping a full turn back and forth around North(Correction.cpp33,36) 
-
 #endif
 
 /*
@@ -62,6 +56,4 @@ mode timings
 location and clock rules
 compass reading
 status timing
-compass error tolerance
-imu correction limits
 */
