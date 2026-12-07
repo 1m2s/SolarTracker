@@ -284,9 +284,9 @@ void test_after_latch_asked_every_1_s(void)
     ctrlInit(controller, SWITCH_OPEN, 0u);
     TEST_ASSERT_TRUE(ctrlStatusDue(controller, 0u));
     TEST_ASSERT_EQUAL(RESULT_LATCHED, ctrlStatus(controller, true, 0u, 0u));
-    TEST_ASSERT_FALSE(ctrlStatusDue(controller, COMPASS_CHECK_MS - 1u));
-    TEST_ASSERT_TRUE(ctrlStatusDue(controller, COMPASS_CHECK_MS));
-    TEST_ASSERT_FALSE(ctrlStatusDue(controller, COMPASS_CHECK_MS + 1u));
+    TEST_ASSERT_FALSE(ctrlStatusDue(controller, STATUS_INTERVAL_MS - 1u));
+    TEST_ASSERT_TRUE(ctrlStatusDue(controller, STATUS_INTERVAL_MS));
+    TEST_ASSERT_FALSE(ctrlStatusDue(controller, STATUS_INTERVAL_MS + 1u));
 }
 
 void test_moving_bit_is_not_a_switch_change(void)
@@ -338,8 +338,8 @@ void test_status_timer_across_millis_wrap(void)
     ctrlInit(controller, SWITCH_OPEN, NEAR_WRAP_MS);
     TEST_ASSERT_TRUE(ctrlStatusDue(controller, NEAR_WRAP_MS));
     TEST_ASSERT_EQUAL(RESULT_LATCHED, ctrlStatus(controller, true, 0u, NEAR_WRAP_MS));
-    TEST_ASSERT_FALSE(ctrlStatusDue(controller, NEAR_WRAP_MS + COMPASS_CHECK_MS - 1u));
-    TEST_ASSERT_TRUE(ctrlStatusDue(controller, NEAR_WRAP_MS + COMPASS_CHECK_MS));
+    TEST_ASSERT_FALSE(ctrlStatusDue(controller, NEAR_WRAP_MS + STATUS_INTERVAL_MS - 1u));
+    TEST_ASSERT_TRUE(ctrlStatusDue(controller, NEAR_WRAP_MS + STATUS_INTERVAL_MS));
 }
 
 int runAllTests(void)

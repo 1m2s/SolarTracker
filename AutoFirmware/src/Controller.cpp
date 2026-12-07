@@ -127,7 +127,7 @@ bool ctrlStatusDue(Controller &controller, uint32_t nowMs)
         return false;
     }
     bool fastAsk = !controller.imuKnown || (controller.startup == STARTUP_TURNING);
-    uint32_t intervalMs = fastAsk ? STATUS_RETRY_MS : COMPASS_CHECK_MS;
+    uint32_t intervalMs = fastAsk ? STATUS_RETRY_MS : STATUS_INTERVAL_MS;
     if (!controller.askNow && !isDue(nowMs, controller.lastStatusMs, intervalMs)) {
         return false;
     }

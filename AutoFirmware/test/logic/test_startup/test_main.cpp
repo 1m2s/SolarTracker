@@ -184,7 +184,7 @@ void test_status_asked_fast_only_while_turning(void)
     TEST_ASSERT_TRUE(ctrlStartupMotor(controller, STATUS_IMU_ON, holdMs));
     (void)ctrlStatusDue(controller, holdMs);
     TEST_ASSERT_FALSE(ctrlStatusDue(controller, holdMs + STATUS_RETRY_MS));
-    TEST_ASSERT_TRUE(ctrlStatusDue(controller, holdMs + COMPASS_CHECK_MS));
+    TEST_ASSERT_TRUE(ctrlStatusDue(controller, holdMs + STATUS_INTERVAL_MS));
 }
 
 void test_led_off_during_startup(void)
