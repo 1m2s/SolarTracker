@@ -3,18 +3,26 @@
 How the compass heading in `src/Heading.cpp` works, and how to recalibrate it.
 
 ## What the heading means
-`tiltHeading()` gives the compass direction of the sensor's x axis. It is the same math as
-`getpitch()`, `getroll()` and `getTiltHeading()` in `Photovoltaiknachfuehrung.ino`
-(CurrentFirmware), with the same scale 1200 / 4096.
+`compassHeading()` gives the compass direction of the sensor's x axis, from the calibrated
+x and y values only. The scale 1200 / 4096 is the one of `Photovoltaiknachfuehrung.ino`
+(CurrentFirmware).
 
-Level board: field along +x → 0°, along −y → 90°, along −x → 180°, along +y → 270°.
+Field along +x → 0°, along −y → 90°, along −x → 180°, along +y → 270°.
 `test/logic/test_heading` checks this.
 
-Pitch and roll come from the accelerometer, so a tilted base still gives the right heading.
+There is no tilt correction, so the base has to stand level: on a base tilted by 2° the
+heading can be about 4° off.
 
 ## Changes compared to CurrentFirmware
 - The old code could return 360 instead of 0 (same direction). `fmodf` keeps the result in 0 ≤ heading < 360.
-- `asin` of a value just above 1 (sensor noise) gives NaN. `clampToUnitRange` limits it to 1 first.
+- The tilt formula (`getpitch()`, `getroll()`, `getTiltHeading()`) was removed on 7 Dec 2026. It
+  paired the accelerometer's x and y with the compass's x and y, but inside the MPU-9250 the
+  compass axes are swapped: compass x = accelerometer y, compass y = accelerometer x,
+  compass z = −accelerometer z. On a level base that made the heading up to about 5° wrong.
+  The 10 Nov tilt check shows the swap: lifting the right side changed accelerometer x and
+  compass y. Without the tilt term the firmware reads the three calibration runs as 178.4°,
+  180.0° and 178.3°. That matches `fit_compass.py` (178.5°, 179.9°, 178.4°), which never had
+  a tilt term.
 - The compass runs in **16-bit** mode (`MAG_MEASURE_ONE = 0x11` in `src/Imu.cpp`, was 14-bit).
   Raw counts are 4× bigger and the noise is about ±4 counts. The calibration numbers below are
   for 16-bit; old 14-bit numbers must not be reused.
@@ -27,8 +35,8 @@ Pitch and roll come from the accelerometer, so a tilted base still gives the rig
    the middle of a turn are off by up to about 12°.
 
 All five numbers come from `fit_compass.py` in this folder, from three exact 180° turns
-(see `test/README.md` for the commands). The cables only allow half a turn, so a full circle
-is not possible. Run it again if the tracker gets new parts near the sensor or the readings
+(see `test/README.md` for the commands). Run 3 was turned the other way round, so together
+the three runs cover the full circle. Run it again if the tracker gets new parts near the sensor or the readings
 look wrong.
 
 Calibration only removes iron that **turns with the sensor**. Iron in the room (building
@@ -83,10 +91,16 @@ $$h_{\text{panel}} = h_{\text{sensor}} + \text{IMU\\_TO\\_PANEL\\_DEG} + \text{M
 
 ### Results
 
+The sensor headings below were read on 10 Nov with the old tilt formula.
+
 | Position | Phone (arrow) | Sensor | Source | Arrow offset | Log |
 |---|---|---|---|---|---|
 | 1 | 285° | 295° | `test_compass` (40 readings, ±2°) | −10.0° | not logged |
 | 2 | 115° | 120.6° | `test_panel_offset` (429 good reads, field xy 38.1) | −5.6° | `offset_s.txt` |
+
+The same raw values with `compassHeading()` (7 Dec 2026): position 2 reads 116.8° (offset
+−1.8°). Position 1 was not logged; the calibration runs stood on the same line with the arrow
+reversed and read 298.3° there (offset −13.3°). The average is −7.6°, so `IMU_TO_PANEL_DEG` stays 172.
 
 ### Why the average of the two positions, and why +180°
 If the calibration centre is a little off, it adds an error $e$ to the heading. Turning the
@@ -116,8 +130,9 @@ matches a hand calculation for Weingarten.
 - **90° check** (`test_compass`, base placed by eye at 0°, about 90° and 180°): headings 121°,
   204°, 295° → steps 83° and 91°. Fits for positions placed by eye. Noise ±1–2°.
 - **Tilt check** (pen under one side, about 2° pitch): raw values changed, heading stayed at
-  121–122° → tilt compensation works for small tilts. Not tested: the other axis, tilts above
-  about 3°.
+  121–122° with the old tilt formula. That was luck of this one direction: the formula paired
+  the wrong axes and was removed (see above). With `compassHeading()` the same raw values
+  give 116.8° level and 115.1° tilted.
 - **Field strength** (calibrated units): outdoors xy ≈ 38, raw z ≈ +116. This is the reference
   for a clean spot.
 
@@ -142,9 +157,9 @@ matches a hand calculation for Weingarten.
 
 ## Not checked yet
 - `MZ_CENTRE` is not measured: −28 is the 2020 value (−7) × 4 for 16-bit. A flat turn cannot
-  measure it, and on a level base z hardly changes the heading. Place the tracker on roughly
-  flat ground.
-- A 270° position (the cables only allow half a turn).
+  measure it. It no longer changes the heading; it only shifts the `z` / `FZ` value that is
+  shown.
+- A 270° position in the 90° check.
 - The phone compass and lining up the plank by eye are now the weakest part (a few degrees).
   A better reference would be a building wall whose direction is read from a map (that gives
   true north, so subtract the declination first).
