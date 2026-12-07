@@ -167,6 +167,7 @@ void test_no_live_compass_after_fault(void)
     startWithImuOff();
     (void)ctrlStatus(controller, true, 0u, 2000u);
     TEST_ASSERT_TRUE(ctrlLiveCompass(controller));
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, STATUS_IMU_ON, 3000u));
     TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, STATUS_IMU_ON, 4000u));
     TEST_ASSERT_FALSE(ctrlLiveCompass(controller));
 }

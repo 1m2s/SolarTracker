@@ -147,7 +147,8 @@ void test_readings_hidden_after_a_fault(void)
     TEST_ASSERT_TRUE(ctrlReadingsKnown(controller));
 
     uint8_t switchMoved = (uint8_t)(STATUS_IMU_ON | STATUS_READINGS);
-    TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, switchMoved, COMPASS_CHECK_MS));
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, switchMoved, STATUS_INTERVAL_MS));
+    TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, switchMoved, 2u * STATUS_INTERVAL_MS));
     ctrlReadings(controller, ANSWERED, switchMoved, ROOM_LIGHT_A0, NOISE_A1);
     TEST_ASSERT_FALSE(ctrlReadingsKnown(controller));
 }
@@ -156,7 +157,7 @@ void test_readings_bit_does_not_disturb_the_switch(void)
 {
     TEST_ASSERT_EQUAL(RESULT_LATCHED, ctrlStatus(controller, true, STATUS_IMU_ON, 0u));
     uint8_t withReadings = (uint8_t)(STATUS_IMU_ON | STATUS_READINGS);
-    TEST_ASSERT_EQUAL(RESULT_SAME, ctrlStatus(controller, true, withReadings, COMPASS_CHECK_MS));
+    TEST_ASSERT_EQUAL(RESULT_SAME, ctrlStatus(controller, true, withReadings, STATUS_INTERVAL_MS));
     TEST_ASSERT_EQUAL(FAULT_NONE, controller.fault);
     TEST_ASSERT_TRUE(controller.imuSwitchOn);
 }

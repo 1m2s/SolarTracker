@@ -21,7 +21,7 @@ const bool     PRINT_SUMS      = true;
 
 Stepper    stepper_1(200, 5, 4, 3, 2);
 Servo      servo_2;
-LedControl lc = LedControl(10, 12, 11, 1);
+LedControl lc = LedControl(PIN_DISPLAY_DATA, PIN_DISPLAY_CLOCK, PIN_DISPLAY_LOAD, 1);
 
 volatile uint8_t a8 = 90;
 volatile uint8_t g8 = 0;

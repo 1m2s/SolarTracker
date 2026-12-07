@@ -4,8 +4,8 @@ import status
 
 
 def test_state_of_a_running_tracker():
-    assert status.state_text('A', 1, 6, 0) == 'Mode: AUTO · IMU switch: AN · Start sequence: done'
-    assert status.state_text('M', 0, 6, 0) == 'Mode: MATLAB · IMU switch: AUS · Start sequence: done'
+    assert status.state_text('A', 1, 6, 0) == 'Mode: AUTO · IMU switch: on · Start sequence: done'
+    assert status.state_text('M', 0, 6, 0) == 'Mode: MATLAB · IMU switch: off · Start sequence: done'
 
 
 def test_every_stage_of_the_start_sequence_has_words():

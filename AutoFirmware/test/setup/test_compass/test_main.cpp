@@ -44,7 +44,7 @@ void test_print_heading(void)
         if (imuRead(raw)) {
             float Mx, My, Mz;
             magCalibrated(raw.magX, raw.magY, raw.magZ, Mx, My, Mz);
-            float h = tiltHeading(raw.accelX / 16384.0f, raw.accelY / 16384.0f, Mx, My, Mz);
+            float h = compassHeading(Mx, My);
 
             // AVR snprintf has no %f -> whole numbers only
             snprintf(line, sizeof(line), "h=%3d  raw m=%5d %5d %5d  a=%6d %6d",

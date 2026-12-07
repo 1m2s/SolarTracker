@@ -79,7 +79,7 @@ void test_settle_lasts_3_s(void)
     TEST_ASSERT_EQUAL(STARTUP_MEASURING, controller.startup);
 }
 
-void test_measure_reads_for_10_s(void)
+void test_measure_reads_for_25_s(void)
 {
     uint32_t measureMs = latchAndSettle(100u) + ALIGN_SETTLE_MS;
     TEST_ASSERT_EQUAL(STEP_START_MEASURE, ctrlStartupStep(controller, measureMs));
@@ -184,7 +184,7 @@ void test_status_asked_fast_only_while_turning(void)
     TEST_ASSERT_TRUE(ctrlStartupMotor(controller, STATUS_IMU_ON, holdMs));
     (void)ctrlStatusDue(controller, holdMs);
     TEST_ASSERT_FALSE(ctrlStatusDue(controller, holdMs + STATUS_RETRY_MS));
-    TEST_ASSERT_TRUE(ctrlStatusDue(controller, holdMs + COMPASS_CHECK_MS));
+    TEST_ASSERT_TRUE(ctrlStatusDue(controller, holdMs + STATUS_INTERVAL_MS));
 }
 
 void test_led_off_during_startup(void)
@@ -231,6 +231,7 @@ void test_startup_faults_are_permanent(void)
 void test_switch_moved_during_startup_stops_it(void)
 {
     uint32_t startMs = latchAndSettle(100u);
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, 0u, startMs + 1000u));
     TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, 0u, startMs + 2000u));
     TEST_ASSERT_EQUAL(STEP_NONE, ctrlStartupStep(controller, startMs + ALIGN_SETTLE_MS));
     TEST_ASSERT_EQUAL(STARTUP_SETTLING, controller.startup);
@@ -291,7 +292,7 @@ int runAllTests(void)
     RUN_TEST(test_aus_skips_to_done);
     RUN_TEST(test_an_starts_settling);
     RUN_TEST(test_settle_lasts_3_s);
-    RUN_TEST(test_measure_reads_for_10_s);
+    RUN_TEST(test_measure_reads_for_25_s);
     RUN_TEST(test_no_good_reads_faults_compass);
     RUN_TEST(test_unusable_aim_faults_compass);
     RUN_TEST(test_good_measure_stores_heading_and_turns);

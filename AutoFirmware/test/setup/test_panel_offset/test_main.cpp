@@ -11,8 +11,6 @@ const uint32_t SETTLE_MS  = 2000uL;
 const uint32_t MEASURE_MS = 20000uL;
 const uint32_t PRINT_MS   = 1000uL;
 
-const float ACCEL_PER_G = 16384.0f;
-
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -27,8 +25,7 @@ static void printDegrees(const char *label, float degrees)
     TEST_MESSAGE(line);
 }
 
-static float headingOf(int16_t accelX, int16_t accelY, int16_t magRawX, int16_t magRawY, int16_t magRawZ,
-                       float &fieldXY)
+static float headingOf(int16_t magRawX, int16_t magRawY, int16_t magRawZ, float &fieldXY)
 {
     float magX = 0.0f;
     float magY = 0.0f;
@@ -36,7 +33,7 @@ static float headingOf(int16_t accelX, int16_t accelY, int16_t magRawX, int16_t 
 
     magCalibrated(magRawX, magRawY, magRawZ, magX, magY, magZ);
     fieldXY = sqrtf((magX * magX) + (magY * magY));
-    return tiltHeading((float)accelX / ACCEL_PER_G, (float)accelY / ACCEL_PER_G, magX, magY, magZ);
+    return compassHeading(magX, magY);
 }
 
 void test_wake_up(void)
@@ -78,7 +75,7 @@ void test_average_heading(void)
 
         if ((millis() - lastPrint) >= PRINT_MS) {
             lastPrint += PRINT_MS;
-            printDegrees("h now = ", headingOf(raw.accelX, raw.accelY, raw.magX, raw.magY, raw.magZ, fieldXY));
+            printDegrees("h now = ", headingOf(raw.magX, raw.magY, raw.magZ, fieldXY));
         }
     }
 
@@ -92,7 +89,7 @@ void test_average_heading(void)
     int16_t avgMagY   = (int16_t)(sumMagY / (int32_t)goodReads);
     int16_t avgMagZ   = (int16_t)(sumMagZ / (int32_t)goodReads);
 
-    float sensorHeading = headingOf(avgAccelX, avgAccelY, avgMagX, avgMagY, avgMagZ, fieldXY);
+    float sensorHeading = headingOf(avgMagX, avgMagY, avgMagZ, fieldXY);
 
     snprintf(line, sizeof(line), "average raw m=%d %d %d  a=%d %d", avgMagX, avgMagY, avgMagZ, avgAccelX, avgAccelY);
     TEST_MESSAGE(line);

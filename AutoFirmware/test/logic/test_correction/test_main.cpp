@@ -87,80 +87,6 @@ void test_nan_heading_gives_nan(void)
     TEST_ASSERT_TRUE(isnan(correctedAzimuth(200.0f, NAN)));
 }
 
-void test_edge_last_358_new_1_keeps_358(void)
-{
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 358.0f, edgeRule(358.0f, 1.0f));
-}
-
-void test_edge_last_358_new_9_keeps_358(void)
-{
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 358.0f, edgeRule(358.0f, 9.0f));
-}
-
-void test_edge_last_358_new_10_sends_10(void)
-{
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 10.0f, edgeRule(358.0f, 10.0f));
-}
-
-void test_edge_last_2_new_359_keeps_2(void)
-{
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 2.0f, edgeRule(2.0f, 359.0f));
-}
-
-void test_edge_last_2_new_350_sends_350(void)
-{
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 350.0f, edgeRule(2.0f, 350.0f));
-}
-
-void test_edge_big_hand_turn_not_near_edge(void)
-{
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 355.0f, edgeRule(100.0f, 355.0f));
-}
-
-void test_edge_normal_tracking_unchanged(void)
-{
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 185.0f, edgeRule(180.0f, 185.0f));
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 355.0f, edgeRule(358.0f, 355.0f));
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG,   3.0f, edgeRule(1.0f, 3.0f));
-}
-
-void test_edge_noise_cannot_flip_back(void)
-{
-    float lastDeg = edgeRule(358.0f, 10.0f);
-    TEST_ASSERT_FLOAT_WITHIN(TOLERANCE_DEG, 10.0f, lastDeg);
-    TEST_ASSERT_FALSE(needsResend(lastDeg, edgeRule(lastDeg, 8.0f)));
-    TEST_ASSERT_FALSE(needsResend(lastDeg, edgeRule(lastDeg, 12.0f)));
-}
-
-void test_edge_noise_before_crossing_sends_nothing(void)
-{
-    TEST_ASSERT_FALSE(needsResend(358.0f, edgeRule(358.0f, 356.0f)));
-    TEST_ASSERT_FALSE(needsResend(358.0f, edgeRule(358.0f, 0.0f)));
-    TEST_ASSERT_FALSE(needsResend(358.0f, edgeRule(358.0f, 2.0f)));
-}
-
-void test_resend_5_deg_no(void)
-{
-    TEST_ASSERT_FALSE(needsResend(100.0f, 105.0f));
-    TEST_ASSERT_FALSE(needsResend(100.0f, 95.0f));
-}
-
-void test_resend_6_deg_yes(void)
-{
-    TEST_ASSERT_TRUE(needsResend(100.0f, 106.0f));
-    TEST_ASSERT_TRUE(needsResend(100.0f, 94.0f));
-}
-
-void test_resend_kept_edge_angle_no(void)
-{
-    TEST_ASSERT_FALSE(needsResend(358.0f, edgeRule(358.0f, 1.0f)));
-}
-
-void test_resend_nan_no(void)
-{
-    TEST_ASSERT_FALSE(needsResend(100.0f, NAN));
-}
-
 int runAllTests(void)
 {
     UNITY_BEGIN();
@@ -178,19 +104,6 @@ int runAllTests(void)
     RUN_TEST(test_exactly_360_becomes_0);
     RUN_TEST(test_result_always_0_to_below_360);
     RUN_TEST(test_nan_heading_gives_nan);
-    RUN_TEST(test_edge_last_358_new_1_keeps_358);
-    RUN_TEST(test_edge_last_358_new_9_keeps_358);
-    RUN_TEST(test_edge_last_358_new_10_sends_10);
-    RUN_TEST(test_edge_last_2_new_359_keeps_2);
-    RUN_TEST(test_edge_last_2_new_350_sends_350);
-    RUN_TEST(test_edge_big_hand_turn_not_near_edge);
-    RUN_TEST(test_edge_normal_tracking_unchanged);
-    RUN_TEST(test_edge_noise_cannot_flip_back);
-    RUN_TEST(test_edge_noise_before_crossing_sends_nothing);
-    RUN_TEST(test_resend_5_deg_no);
-    RUN_TEST(test_resend_6_deg_yes);
-    RUN_TEST(test_resend_kept_edge_angle_no);
-    RUN_TEST(test_resend_nan_no);
     return UNITY_END();
 }
 

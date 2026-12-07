@@ -18,7 +18,7 @@ def difference(a: float, b: float) -> float:
 def panel_direction(imu: int | None, pan: float | None, az: float | None) -> float | None:
     """Give back the direction the panel faces now, or None if it cannot be known.
 
-    imu: IMU switch (1 AN, 0 AUS). pan: direction at power-on. az: azimuth last
+    imu: IMU switch (1 on, 0 off). pan: direction at power-on. az: azimuth last
     sent to the right Nano, where 180 means the direction at power-on.
     """
     if imu is None or az is None:

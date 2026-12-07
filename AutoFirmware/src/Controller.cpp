@@ -4,7 +4,6 @@
 
 static const uint32_t ERROR_BLINK_MS = 200uL;
 static const uint32_t AUTO_BLINK_MS  = 1000uL;
-static const float    START_AZIMUTH_DEG = 180.0f;
 static const uint32_t TURN_START_MS  = 500uL;
 static const uint8_t  START_AZIMUTH_BYTE   = 90u;
 static const uint8_t  START_ELEVATION_BYTE = 0u;
@@ -26,19 +25,11 @@ void ctrlInit(Controller &controller, bool switchOpen, uint32_t nowMs)
     controller.timedOut        = false;
     controller.imuKnown        = false;
     controller.imuSwitchOn     = false;
+    controller.switchDiffered  = false;
     controller.fault           = FAULT_NONE;
     controller.startMs         = nowMs;
     controller.lastStatusMs    = nowMs;
     controller.askNow          = true;
-    controller.badReads        = 0u;
-    controller.goodReads       = 0u;
-    controller.compassFailed   = false;
-    controller.hasHeading      = false;
-    controller.headingDeg      = 0.0f;
-    controller.lastSentDeg     = START_AZIMUTH_DEG;
-    controller.sunAzimuthDeg   = 0.0f;
-    controller.sunElevationDeg = 0.0f;
-    controller.sunValid        = false;
     controller.startup         = STARTUP_WAITING;
     controller.startupMs       = nowMs;
     controller.panelDeg        = 0.0f;
@@ -67,7 +58,6 @@ bool ctrlSwitch(Controller &controller, bool switchOpen, uint32_t nowMs)
 
     controller.mode     = newMode;
     controller.error    = false;
-    controller.sunValid = false;
     if (newMode == MODE_AUTO) {
         controller.runNow = true;
     } else {
@@ -120,7 +110,7 @@ bool ctrlMatlabTimedOut(Controller &controller, uint32_t nowMs)
 
 bool ctrlLedOn(const Controller &controller, uint32_t nowMs)
 {
-    if (controller.error || (controller.fault != FAULT_NONE) || controller.compassFailed) {
+    if (controller.error || (controller.fault != FAULT_NONE)) {
         return (nowMs / ERROR_BLINK_MS) % 2u == 0u;
     }
     if (startupBusy(controller)) {
@@ -138,7 +128,7 @@ bool ctrlStatusDue(Controller &controller, uint32_t nowMs)
         return false;
     }
     bool fastAsk = !controller.imuKnown || (controller.startup == STARTUP_TURNING);
-    uint32_t intervalMs = fastAsk ? STATUS_RETRY_MS : COMPASS_CHECK_MS;
+    uint32_t intervalMs = fastAsk ? STATUS_RETRY_MS : STATUS_INTERVAL_MS;
     if (!controller.askNow && !isDue(nowMs, controller.lastStatusMs, intervalMs)) {
         return false;
     }
@@ -176,85 +166,21 @@ StatusResult ctrlStatus(Controller &controller, bool answered, uint8_t status, u
     if (!answered) {
         return RESULT_NO_ANSWER;
     }
-    if (switchOn != controller.imuSwitchOn) {
-        controller.fault = FAULT_SWITCH_MOVED;
-        return RESULT_FAULT;
+    if (switchOn == controller.imuSwitchOn) {
+        controller.switchDiffered = false;
+        return RESULT_SAME;
     }
-    return RESULT_SAME;
+    if (!controller.switchDiffered) {
+        controller.switchDiffered = true;
+        return RESULT_RECHECK;
+    }
+    controller.fault = FAULT_SWITCH_MOVED;
+    return RESULT_FAULT;
 }
 
 bool ctrlBlocked(const Controller &controller)
 {
     return !controller.imuKnown || (controller.fault != FAULT_NONE) || startupBusy(controller);
-}
-
-CompassResult ctrlCompassRead(Controller &controller, bool readOk, float headingDeg)
-{
-    bool goodRead = readOk && (headingDeg >= 0.0f) && (headingDeg < 360.0f);
-
-    if (goodRead) {
-        controller.badReads   = 0u;
-        controller.hasHeading = true;
-        controller.headingDeg = headingDeg;
-        if (controller.goodReads < COMPASS_RECOVER_READS) {
-            controller.goodReads++;
-        }
-        if (!controller.compassFailed) {
-            return COMPASS_OK;
-        }
-        if (controller.goodReads >= COMPASS_RECOVER_READS) {
-            controller.compassFailed = false;
-            return COMPASS_RECOVERED;
-        }
-        return COMPASS_STILL_FAILED;
-    }
-
-    controller.goodReads = 0u;
-    if (controller.badReads < COMPASS_FAIL_READS) {
-        controller.badReads++;
-    }
-    if (controller.compassFailed) {
-        return COMPASS_STILL_FAILED;
-    }
-    if (controller.badReads >= COMPASS_FAIL_READS) {
-        controller.compassFailed = true;
-        return COMPASS_FAILED;
-    }
-    return COMPASS_BAD_IGNORED;
-}
-
-bool ctrlCompassUsable(const Controller &controller)
-{
-    return controller.hasHeading && !controller.compassFailed;
-}
-
-void ctrlSunAngles(Controller &controller, float azimuthDeg, float elevationDeg, bool parked)
-{
-    controller.sunAzimuthDeg   = azimuthDeg;
-    controller.sunElevationDeg = elevationDeg;
-    controller.sunValid        = !parked;
-}
-
-void ctrlSendDone(Controller &controller, uint32_t nowMs, float sentAzimuthDeg, bool ackOk)
-{
-    controller.lastStatusMs = nowMs;
-    if (ackOk) {
-        controller.lastSentDeg = sentAzimuthDeg;
-    }
-}
-
-bool ctrlReadCompass(const Controller &controller, uint8_t status)
-{
-    bool motorStill = (status & STATUS_MOVING) == 0u;
-    return controller.imuKnown && controller.imuSwitchOn
-        && (controller.fault == FAULT_NONE) && motorStill;
-}
-
-bool ctrlResendAllowed(const Controller &controller)
-{
-    return controller.imuKnown && controller.imuSwitchOn
-        && (controller.fault == FAULT_NONE) && controller.sunValid
-        && ctrlCompassUsable(controller) && !controller.error;
 }
 
 StartupStep ctrlStartupStep(Controller &controller, uint32_t nowMs)

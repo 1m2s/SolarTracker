@@ -32,25 +32,19 @@ const bool RTC_SUMMER_TIME = false;//clock is kept in winter time all year (main
 const uint8_t MAG_SAMPLES = 4u;//each compass reading= 4 measurments averaged for better noise managment(Imu.cpp134,149-151)
 const uint32_t MAG_WAIT_MS = 10uL;//Wait for the compass chip to finish one measurment(Imu.cpp70)
 
-//Controller.cpp 118=>uint32_t intervalMs = controller.imuKnown? COMPASS_CHECK_MS : STATUS_RETRY_MS; here it says if the imu switch is known wait 2s otherwise 250ms
-const uint32_t COMPASS_CHECK_MS = 1000uL;//asks the right nano for the status byte(read the compass if the imu is on) every 1s
+//Controller.cpp 118=>uint32_t intervalMs = controller.imuKnown? STATUS_INTERVAL_MS : STATUS_RETRY_MS; here it says if the imu switch is known wait 2s otherwise 250ms
+const uint32_t STATUS_INTERVAL_MS = 1000uL;//asks the right nano for the status byte(read the compass if the imu is on) every 1s
 const uint32_t STATUS_RETRY_MS  = 250uL; //in the beginning when imu switch position is unkown then ask every 250ms
 
 const uint32_t STARTUP_WAIT_MS  = 5000uL;//if the right nano hasnt answered within 5s of start then flag a error(Controller.cpp141)
 
 const uint32_t ALIGN_SETTLE_MS  = 3000uL;
-const uint32_t ALIGN_MEASURE_MS = 10000uL;
+const uint32_t ALIGN_MEASURE_MS = 25000uL;
 const uint32_t ALIGN_HOLD_MS    = 3000uL;
 const uint32_t ALIGN_TURN_MAX_MS = 20000uL;
 
 const bool SEND_TELEMETRY = true;
 const uint32_t TELEMETRY_INTERVAL_MS = 1000uL;
-
-const uint8_t COMPASS_FAIL_READS    = 3u; //3bad compass readings in a row then compassfailed and park (Controller.cpp185,191)
-const uint8_t COMPASS_RECOVER_READS = 3u; //3good readings in arow then it recovers and tracking continues(Controller.cpp171,177)
-
-const float RESEND_DEG      = 6.0f; //if someone turns the baseand the corrected angle changes by 6deg or more then send again(small changes ignored due to noise)(Correction.cpp50)
-const float EDGE_MARGIN_DEG = 10.0f; //Edge rule around 0/360(North) only switch once the new angle passes 10deg this stops themast from fliping a full turn back and forth around North(Correction.cpp33,36) 
 
 #endif
 
@@ -62,6 +56,4 @@ mode timings
 location and clock rules
 compass reading
 status timing
-compass error tolerance
-imu correction limits
 */
