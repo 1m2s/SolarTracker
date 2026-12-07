@@ -23,7 +23,8 @@ enum StatusResult : uint8_t {
     RESULT_SAME      = 2,
     RESULT_NO_ANSWER = 3,
     RESULT_FAULT     = 4,
-    RESULT_IGNORED   = 5
+    RESULT_IGNORED   = 5,
+    RESULT_RECHECK   = 6
 };
 
 enum StartupState : uint8_t {
@@ -57,6 +58,7 @@ struct Controller {
     bool         timedOut;
     bool         imuKnown;
     bool         imuSwitchOn;
+    bool         switchDiffered;
     ImuFault     fault;
     uint32_t     startMs;
     uint32_t     lastStatusMs;

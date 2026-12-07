@@ -295,8 +295,35 @@ void test_moving_bit_is_not_a_switch_change(void)
     TEST_ASSERT_EQUAL(FAULT_NONE, controller.fault);
 }
 
+void test_one_different_answer_is_only_rechecked(void)
+{
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, STATUS_IMU_ON, 2000u));
+    TEST_ASSERT_EQUAL(FAULT_NONE, controller.fault);
+    TEST_ASSERT_FALSE(controller.imuSwitchOn);
+    TEST_ASSERT_FALSE(ctrlBlocked(controller));
+    TEST_ASSERT_TRUE(ctrlStatusDue(controller, 2000u + STATUS_INTERVAL_MS));
+}
+
+void test_same_answer_after_a_different_one_clears_the_doubt(void)
+{
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, STATUS_IMU_ON, 2000u));
+    TEST_ASSERT_EQUAL(RESULT_SAME, ctrlStatus(controller, true, 0u, 3000u));
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, STATUS_IMU_ON, 4000u));
+    TEST_ASSERT_EQUAL(RESULT_SAME, ctrlStatus(controller, true, 0u, 5000u));
+    TEST_ASSERT_EQUAL(FAULT_NONE, controller.fault);
+}
+
+void test_missed_answer_between_two_different_ones_still_faults(void)
+{
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, STATUS_IMU_ON, 2000u));
+    TEST_ASSERT_EQUAL(RESULT_NO_ANSWER, ctrlStatus(controller, false, 0u, 3000u));
+    TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, STATUS_IMU_ON, 4000u));
+    TEST_ASSERT_EQUAL(FAULT_SWITCH_MOVED, controller.fault);
+}
+
 void test_switch_moved_faults(void)
 {
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, STATUS_IMU_ON, 1000u));
     TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, STATUS_IMU_ON, 2000u));
     TEST_ASSERT_EQUAL(FAULT_SWITCH_MOVED, controller.fault);
     TEST_ASSERT_TRUE(ctrlBlocked(controller));
@@ -307,6 +334,7 @@ void test_switch_moved_faults(void)
 
 void test_fault_is_permanent(void)
 {
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, STATUS_IMU_ON, 1000u));
     TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, STATUS_IMU_ON, 2000u));
     ctrlAutoResult(controller, true);
     (void)flipSwitch(SWITCH_CLOSED, 3000u);
@@ -378,6 +406,9 @@ int runAllTests(void)
     RUN_TEST(test_no_answer_waits_then_faults_at_5_s);
     RUN_TEST(test_after_latch_asked_every_1_s);
     RUN_TEST(test_moving_bit_is_not_a_switch_change);
+    RUN_TEST(test_one_different_answer_is_only_rechecked);
+    RUN_TEST(test_same_answer_after_a_different_one_clears_the_doubt);
+    RUN_TEST(test_missed_answer_between_two_different_ones_still_faults);
     RUN_TEST(test_switch_moved_faults);
     RUN_TEST(test_fault_is_permanent);
     RUN_TEST(test_missed_answer_after_latch_is_not_a_fault);

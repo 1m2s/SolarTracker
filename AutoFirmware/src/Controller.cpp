@@ -25,6 +25,7 @@ void ctrlInit(Controller &controller, bool switchOpen, uint32_t nowMs)
     controller.timedOut        = false;
     controller.imuKnown        = false;
     controller.imuSwitchOn     = false;
+    controller.switchDiffered  = false;
     controller.fault           = FAULT_NONE;
     controller.startMs         = nowMs;
     controller.lastStatusMs    = nowMs;
@@ -165,11 +166,16 @@ StatusResult ctrlStatus(Controller &controller, bool answered, uint8_t status, u
     if (!answered) {
         return RESULT_NO_ANSWER;
     }
-    if (switchOn != controller.imuSwitchOn) {
-        controller.fault = FAULT_SWITCH_MOVED;
-        return RESULT_FAULT;
+    if (switchOn == controller.imuSwitchOn) {
+        controller.switchDiffered = false;
+        return RESULT_SAME;
     }
-    return RESULT_SAME;
+    if (!controller.switchDiffered) {
+        controller.switchDiffered = true;
+        return RESULT_RECHECK;
+    }
+    controller.fault = FAULT_SWITCH_MOVED;
+    return RESULT_FAULT;
 }
 
 bool ctrlBlocked(const Controller &controller)

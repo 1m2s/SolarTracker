@@ -147,7 +147,8 @@ void test_readings_hidden_after_a_fault(void)
     TEST_ASSERT_TRUE(ctrlReadingsKnown(controller));
 
     uint8_t switchMoved = (uint8_t)(STATUS_IMU_ON | STATUS_READINGS);
-    TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, switchMoved, STATUS_INTERVAL_MS));
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, switchMoved, STATUS_INTERVAL_MS));
+    TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, switchMoved, 2u * STATUS_INTERVAL_MS));
     ctrlReadings(controller, ANSWERED, switchMoved, ROOM_LIGHT_A0, NOISE_A1);
     TEST_ASSERT_FALSE(ctrlReadingsKnown(controller));
 }

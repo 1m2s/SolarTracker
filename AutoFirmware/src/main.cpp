@@ -383,6 +383,8 @@ static void askStatus(uint32_t now)
             Serial.println(F("IMU switch moved -> power-cycle"));
             parkForFault();
         }
+    } else if (result == RESULT_RECHECK) {
+        Serial.println(F("IMU switch answer differs -> asking again"));
     }
 
     if ((result == RESULT_LATCHED) || (result == RESULT_SAME)) {

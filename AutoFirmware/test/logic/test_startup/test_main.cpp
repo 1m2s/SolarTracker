@@ -231,6 +231,7 @@ void test_startup_faults_are_permanent(void)
 void test_switch_moved_during_startup_stops_it(void)
 {
     uint32_t startMs = latchAndSettle(100u);
+    TEST_ASSERT_EQUAL(RESULT_RECHECK, ctrlStatus(controller, true, 0u, startMs + 1000u));
     TEST_ASSERT_EQUAL(RESULT_FAULT, ctrlStatus(controller, true, 0u, startMs + 2000u));
     TEST_ASSERT_EQUAL(STEP_NONE, ctrlStartupStep(controller, startMs + ALIGN_SETTLE_MS));
     TEST_ASSERT_EQUAL(STARTUP_SETTLING, controller.startup);
