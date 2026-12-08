@@ -2335,7 +2335,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_THT:LED_D3.0mm"
 			(at 100.33 116.84 0)
 			(hide yes)
 			(show_name no)
@@ -2563,7 +2563,7 @@
 		(fields_autoplaced yes)
 		(uuid "9e70cb55-f221-481b-8b06-de80b64bea42")
 		(property "Reference" "R1"
-			(at 120.65 111.125 90)
+			(at 120.65 110.49 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2573,7 +2573,7 @@
 			)
 		)
 		(property "Value" "330"
-			(at 120.65 113.665 90)
+			(at 120.65 113.03 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2582,7 +2582,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 			(at 120.65 115.062 90)
 			(hide yes)
 			(show_name no)
@@ -2663,7 +2663,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x05_P2.54mm_Vertical"
 			(at 107.95 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -3154,7 +3154,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "HeaderPCB:SW_Slide_SPDT_SolderLug_P3.00mm"
 			(at 105.41 88.9 0)
 			(hide yes)
 			(show_name no)
