@@ -1870,6 +1870,18 @@
 		(layer "Edge.Cuts")
 		(uuid "8398ff14-1941-47a0-a644-abdbff375288")
 	)
+	(gr_text "RTC\nBATTERY\nSIDE DOWN"
+		(at 102.7 108 0)
+		(layer "F.SilkS")
+		(uuid "2d9dcb95-b087-47b6-8876-382c60984e5a")
+		(effects
+			(font
+				(size 1.2 1.2)
+				(thickness 0.2)
+			)
+			(justify left bottom)
+		)
+	)
 	(segment
 		(start 112.7 138.1)
 		(end 112.7 110.16)
