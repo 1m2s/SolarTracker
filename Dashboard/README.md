@@ -51,7 +51,7 @@ The page loads the fonts Inter and JetBrains Mono from Google Fonts. Without int
 | Side view | The tracker seen from the side: the panel tilted by `EL` (0° = upright, 90° = flat) and the height of the sun `SEL`, both on a scale from 0° (the horizon) to 90° (straight up). Below the horizon the sun is an empty circle at 0°. The tilt is the last target the right Nano took, not a measured angle. The view compares heights only; the compass shows whether the panel is turned towards the sun. Grey = last known values. |
 | Top view | The tracker seen from above with north up, on the same circle as the compass: the base plate as it stands on the ground (its board side faces the direction `PAN`), the panel as a bar with an arrow showing where it faces now, and the sun. The base is only drawn with the IMU switch on, because `PAN` is only measured then. The panel direction comes from `AZ`, the last target the right Nano took, not a measured angle. Grey = last known values. |
 | Graphs | Panel voltage, current and power over the last 10 minutes, one point per telemetry line. The axes are fixed (0 to 15 V, 0 to 1.5 A, 0 to 15 W), so the noise stays small. A break in a line means there was no reading. The graphs start empty every time `app.py` starts. |
-| Today | An estimate of the energy of the whole day in Wh and kWh, with a graph of the day: the clear-sky model (dashed line), the estimated power and the estimated energy. The measured power of the last 10 minutes is compared with the model, and the model for the whole day is scaled by that. Estimate, not measured: it holds only if the sky and the load stay as they are now. There is no estimate (`E ≈ ? Wh`) without a power reading, with nothing plugged into the USB socket (current below 0.05 A) or with the sun lower than 10°; the dashed model line is still drawn. |
+| Energy | The energy the panel has given since the first power reading, in Wh and kWh. Measured: the power is averaged over each minute and the minutes are added up, so it works with any light source. The graph shows the average power of each minute (steps) and the energy so far (rising line). The running minute counts with the time passed so far. A minute without a reading counts as 0 Wh. `E = ? Wh` means there was no power reading yet. With nothing plugged into the USB socket the noise is added up too, so the energy rises a little. The count starts again every time `app.py` starts. Under it, "Theoretical": the energy one hour would give if the power stayed as in the last finished minute (average power of that minute times one hour), as a dashed line over 60 minutes. Not measured: it holds only if the light and the load stay as they are now. `E ≈ ? Wh` means there was no power reading in the last minute. |
 | Messages | Every line from the Nano except the `T:` lines. The reason for a problem line is here. |
 
 ## Files
@@ -59,9 +59,9 @@ The page loads the fonts Inter and JetBrains Mono from Google Fonts. Without int
 | File | What it does |
 |---|---|
 | `bridge.py` | Opens the USB port once and shares it: every line from the Nano goes to all connected programs, every line from a program goes to the Nano (TCP `127.0.0.1:5555`). |
-| `link.py` | Reads the Nano's lines from the bridge in the background. Hands the `T:` lines to `telemetry.py`, adds their panel readings to `history.py` and keeps the latest messages. |
+| `link.py` | Reads the Nano's lines from the bridge in the background. Hands the `T:` lines to `telemetry.py`, adds their panel readings to `history.py` and `energy.py` and keeps the latest messages. |
 | `telemetry.py` | Turns a `T:` line into values and keeps the latest value of every key with the time it arrived. |
-| `app.py` | The page in the browser. Only reads from `link.py`, `telemetry.py` and `history.py`, never from the serial port. |
+| `app.py` | The page in the browser. Only reads from `link.py`, `telemetry.py`, `history.py` and `energy.py`, never from the serial port. |
 | `angles.py` | Angle maths: the direction the panel faces now, and the difference between two directions. |
 | `compass.py` | Draws the compass as an SVG picture. |
 | `sideview.py` | Draws the side view (panel tilt and sun height) as an SVG picture. |
@@ -70,9 +70,7 @@ The page loads the fonts Inter and JetBrains Mono from Google Fonts. Without int
 | `readable.py` | Turns every key of the telemetry line into a title, a value in words or with its unit, and a hint with the raw flag, for the Values tiles. |
 | `power.py` | Turns the sums `A0` and `A1` into volts, amps and watts for the Panel block. |
 | `history.py` | Keeps the last 10 minutes of volts, amps and watts for the graphs, one point per telemetry line. In memory only. |
-| `sun.py` | How high the sun stands over Weingarten at a given day and time. The same maths as the left Nano uses, only the height (elevation). |
-| `clearsky.py` | Clear-sky model: the power the panel would give under a cloudless sky while it faces the sun, calculated from the height of the sun. A model, not a measurement. |
-| `estimate.py` | Estimates the energy of the whole day from the measured power of the last 10 minutes and the clear-sky model, and makes the texts and the graph points for the Today block. |
+| `energy.py` | Adds up the measured power over time: the average power of every minute since the first reading, the energy in Wh, and the texts and graph points for the Energy block. In memory only. |
 | `test_*.py` | Tests for the file of the same name. |
 
 ## Tests
@@ -129,6 +127,18 @@ Panel voltage, current and power (`power.py`), with $U_{\text{ref}} = 5.0\ \text
 $$U = \frac{\text{A0}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{10\ \text{k}\Omega + 2.2\ \text{k}\Omega}{2.2\ \text{k}\Omega} \qquad I = \frac{\text{A1}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{1}{\tfrac{1}{3}\ \Omega} \qquad P = U \cdot I$$
 
 With nothing plugged into the USB socket no current flows. Pin A1 still reads a little then: a current up to about 0.05 A, and the power that goes with it, is measurement noise.
+
+Energy since the first power reading (`energy.py`), with $\bar{P}_k$ the average of the power readings in minute $k$ and $\Delta t_k$ the length of that minute in hours ($\tfrac{1}{60}$ h, less for the running minute):
+
+$$E = \int P \, dt \approx \sum_k \bar{P}_k \cdot \Delta t_k \quad [\text{Wh}]$$
+
+Example: 6 W for one minute gives $6\ \text{W} \cdot \tfrac{1}{60}\ \text{h} = 0.1\ \text{Wh}$.
+
+Theoretical energy of one hour, from the average power of the last finished minute:
+
+$$E_{1\,\text{h}} \approx \bar{P}_{\text{last minute}} \cdot 1\ \text{h}$$
+
+Example: 2 W gives 2 Wh = 0.002 kWh.
 
 ### Planned keys (right Nano, later)
 
