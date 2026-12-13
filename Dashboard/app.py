@@ -3,14 +3,12 @@ import time
 from nicegui import app, ui
 
 import angles
-import clearsky
 import compass
-import estimate
+import energy
 import history
 import link
 import sideview
 import status
-import sun
 import telemetry
 import topview
 import power
@@ -96,11 +94,10 @@ WATTS_TOP = 15.0
 VOLTS_COLOUR = '#2a78d6'
 AMPS_COLOUR = '#c2410c'
 WATTS_COLOUR = '#15803d'
-MODEL_COLOUR = '#9ca3af'
 ENERGY_COLOUR = '#7c3aed'
-DAY_GRAPH_STYLE = 'grow min-w-0 h-72'
-DAY_WATTS_TOP = 12.0
-TODAY_S = 10.0
+HOUR_COLOUR = '#0891b2'
+ENERGY_GRAPH_STYLE = 'grow min-w-0 h-72'
+ENERGY_S = 2.0
 
 AXIS_STYLE = {'axisLabel': {'color': AXIS_GREY, 'hideOverlap': True},
               'axisLine': {'lineStyle': {'color': GRID_GREY}},
@@ -123,28 +120,41 @@ def graph(title: str, top: float, colour: str) -> ui.echart:
     }).classes(GRAPH_STYLE)
 
 
-def day_graph() -> ui.echart:
-    """Add the graph of the whole day: the clear-sky model, the estimated power and the estimated energy."""
+def energy_graph() -> ui.echart:
+    """Add the energy graph: the average power of each minute and the measured energy so far."""
     return ui.echart({
         'animation': False,
-        'color': [MODEL_COLOUR, WATTS_COLOUR, ENERGY_COLOUR],
+        'color': [WATTS_COLOUR, ENERGY_COLOUR],
         'textStyle': {'fontFamily': FONT},
         'legend': {'right': 60, 'top': 0, 'textStyle': {'color': '#475569'}},
         'grid': {'left': 45, 'right': 55, 'top': 40, 'bottom': 28},
         'tooltip': {'trigger': 'axis'},
         'xAxis': {'type': 'time', **AXIS_STYLE, 'splitLine': {'show': False}},
-        'yAxis': [{'type': 'value', 'min': 0, 'max': DAY_WATTS_TOP, 'name': 'W', **AXIS_STYLE},
+        'yAxis': [{'type': 'value', 'min': 0, 'max': WATTS_TOP, 'name': 'W', **AXIS_STYLE},
                   {'type': 'value', 'min': 0, 'name': 'Wh', **AXIS_STYLE, 'splitLine': {'show': False}}],
         'series': [
-            {'type': 'line', 'name': 'Clear-sky model in W', 'data': [], 'showSymbol': False,
-             'lineStyle': {'type': 'dashed'}},
-            {'type': 'line', 'name': 'Estimated power in W', 'data': [], 'showSymbol': False,
-             'areaStyle': {'opacity': 0.12},
-             'markPoint': {'symbol': 'circle', 'symbolSize': 12, 'data': [],
-                           'label': {'show': True, 'formatter': 'measured', 'position': 'top'}}},
-            {'type': 'line', 'name': 'Estimated energy in Wh', 'data': [], 'showSymbol': False, 'yAxisIndex': 1},
+            {'type': 'line', 'name': 'Average power per minute in W', 'data': [], 'showSymbol': False,
+             'step': 'end', 'areaStyle': {'opacity': 0.12}},
+            {'type': 'line', 'name': 'Measured energy in Wh', 'data': [], 'showSymbol': False, 'yAxisIndex': 1},
         ],
-    }).classes(DAY_GRAPH_STYLE)
+    }).classes(ENERGY_GRAPH_STYLE)
+
+
+def hour_graph() -> ui.echart:
+    """Add the graph of the theoretical hour: the energy if the power stayed as in the last minute, dashed."""
+    return ui.echart({
+        'animation': False,
+        'color': [HOUR_COLOUR],
+        'textStyle': {'fontFamily': FONT},
+        'legend': {'right': 60, 'top': 0, 'textStyle': {'color': '#475569'}},
+        'grid': {'left': 45, 'right': 55, 'top': 40, 'bottom': 40},
+        'tooltip': {'trigger': 'axis'},
+        'xAxis': {'type': 'value', 'min': 0, 'max': energy.HOUR_MIN, 'interval': 10, 'name': 'minutes',
+                  'nameLocation': 'middle', 'nameGap': 24, **AXIS_STYLE, 'splitLine': {'show': False}},
+        'yAxis': {'type': 'value', 'min': 0, 'name': 'Wh', **AXIS_STYLE},
+        'series': [{'type': 'line', 'name': 'Theoretical energy in Wh', 'data': [], 'showSymbol': False,
+                    'lineStyle': {'type': 'dashed', 'width': 2}}],
+    }).classes(ENERGY_GRAPH_STYLE)
 
 
 def tile(caption: str, colour: str) -> ui.label:
@@ -220,13 +230,20 @@ def index() -> None:
                 watts_graph = graph('Panel power P in W', WATTS_TOP, WATTS_COLOUR)
 
         with ui.column().classes('card w-full gap-2'):
-            ui.label('Today · estimate from the last 10 minutes').classes('eyebrow')
+            ui.label('Energy · measured power added up over time').classes('eyebrow')
             with ui.row().classes('w-full no-wrap items-center gap-8'):
                 with ui.column().classes('gap-1 shrink-0 w-72'):
-                    today_energy = ui.label().classes(PANEL_STYLE)
-                    today_kwh = ui.label().classes('text-sm text-slate-600')
-                    today_note = ui.label().classes(NOTE_STYLE)
-                today_graph = day_graph()
+                    energy_label = ui.label().classes(PANEL_STYLE)
+                    energy_kwh = ui.label().classes('text-sm text-slate-600')
+                    energy_note = ui.label().classes(NOTE_STYLE)
+                energy_chart = energy_graph()
+            ui.label('Theoretical · if the power stays like this for one hour').classes('eyebrow mt-4')
+            with ui.row().classes('w-full no-wrap items-center gap-8'):
+                with ui.column().classes('gap-1 shrink-0 w-72'):
+                    hour_label = ui.label().classes(PANEL_STYLE)
+                    hour_kwh = ui.label().classes('text-sm text-slate-600')
+                    hour_note = ui.label().classes(NOTE_STYLE)
+                hour_chart = hour_graph()
 
         with ui.column().classes('card w-full gap-2'):
             ui.label('Messages').classes('eyebrow')
@@ -315,31 +332,29 @@ def index() -> None:
 
     ui.timer(1.0, draw_graphs)
 
-    def draw_today() -> None:
+    def draw_energy() -> None:
         now = time.time()
-        _, amps_points, watts_points = history.series(now)
-        day_number, minutes = estimate.day_and_minutes(now)
-        day_start = now - minutes * 60.0
-        reason = estimate.why_not(amps_points, watts_points, sun.elevation(day_number, minutes))
-        scale = None if reason else estimate.factor(watts_points)
-        measured = estimate.mean(watts_points)
-        energy_wh = estimate.day_wh(day_number, scale)
-        model_points, power_points, energy_points = estimate.curves(day_number, day_start, scale)
-        start, end = estimate.window(day_number, day_start)
+        energy_wh = energy.total_wh(now)
+        power_points, energy_points = energy.curves(now)
+        start, end = energy.window(now)
 
-        today_energy.text = estimate.energy_text(energy_wh)
-        today_kwh.text = estimate.kwh_text(energy_wh)
-        today_note.text = estimate.note_text(reason, scale, measured, clearsky.day_wh(day_number))
-        today_graph.options['xAxis']['min'] = start
-        today_graph.options['xAxis']['max'] = end
-        today_graph.options['series'][0]['data'] = model_points
-        today_graph.options['series'][1]['data'] = power_points
-        today_graph.options['series'][2]['data'] = energy_points
-        mark = [] if scale is None else [{'coord': [now * 1000.0, round(measured, 2)]}]
-        today_graph.options['series'][1]['markPoint']['data'] = mark
-        today_graph.update()
+        energy_label.text = energy.energy_text(energy_wh)
+        energy_kwh.text = energy.kwh_text(energy_wh)
+        energy_note.text = energy.note_text(now)
+        energy_chart.options['xAxis']['min'] = start
+        energy_chart.options['xAxis']['max'] = end
+        energy_chart.options['series'][0]['data'] = power_points
+        energy_chart.options['series'][1]['data'] = energy_points
+        energy_chart.update()
 
-    ui.timer(TODAY_S, draw_today)
+        last_watts = energy.last_minute_watts(now)
+        hour_label.text = energy.hour_text(last_watts)
+        hour_kwh.text = energy.hour_kwh_text(last_watts)
+        hour_note.text = energy.hour_note_text(last_watts)
+        hour_chart.options['series'][0]['data'] = energy.hour_curve(last_watts)
+        hour_chart.update()
+
+    ui.timer(ENERGY_S, draw_energy)
 
 
 app.on_startup(link.start)
