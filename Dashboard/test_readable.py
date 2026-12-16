@@ -45,7 +45,9 @@ def test_field_strength_without_a_unit():
 
 def test_readings_in_volts_and_amps():
     assert readable.value_text('A0', 5680) == '8.4 V'
-    assert readable.value_text('A1', 633) == '0.50 A'
+    assert readable.value_text('A1', 633) == '505 mA'
+    assert readable.value_text('A1', 19) == '15.1 mA'
+    assert readable.value_text('A1', 1280) == '1.02 A'
     assert readable.value_text('A0', 20000) == '?'
 
 
