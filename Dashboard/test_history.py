@@ -23,6 +23,12 @@ def test_one_point_gives_volts_amps_and_watts():
     assert watts == [[1000000.0, approx(7.94, abs=0.01)]]
 
 
+def test_small_power_keeps_3_decimals():
+    history.add(1000.0, 1040, 21)
+    _, _, watts = history.series(1000.0)
+    assert watts == [[1000000.0, 0.026]]
+
+
 def test_points_stay_in_the_order_they_arrived():
     history.add(1000.0, 2629, 19)
     history.add(1001.0, 5705, 19)
