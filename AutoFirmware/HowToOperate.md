@@ -95,7 +95,7 @@ You can also type angles by hand in the PlatformIO monitor: `azimuth elevation`,
 - **Night:** if the sun is at or below the horizon, the panel parks upright:
   - IMU AUS: at the start direction (South, as you placed it).
   - IMU AN: at the South found in the start sequence.
-- **Faults:** the panel parks upright at the start direction, the LED blinks fast and tracking stops until a power-cycle.
+- **Faults:** the LED blinks fast and tracking stops until a power-cycle. The left Nano sends the park target (upright, start direction) once and does not send it again; if the right Nano does not take it, the panel stays where it is. After the fault `right Nano not answering` no park is sent, because nobody would receive it: the panel stays where it is.
 
 ## LED (left Nano)
 
@@ -135,7 +135,7 @@ You can also type angles by hand in the PlatformIO monitor: `azimuth elevation`,
 | `right Nano not answering -> power-cycle` | Right Nano did not answer within 5 s of the start | Check the right Nano and the I2C wires, power-cycle. |
 | `IMU switch answer differs -> asking again` | One answer of the right Nano showed the other IMU switch position | Nothing; the next answer a second later decides. Once in a while is a bus glitch. |
 | `IMU switch moved -> power-cycle` | Two answers in a row showed the other IMU switch position | Do the alignment for the new position, power-cycle. |
-| `FAULT   az=180.0000  el=0.0000 ... PARK` | Park after any fault | Read the message above it. |
+| `FAULT   az=180.0000  el=0.0000 ... PARK` | Park target sent once after a fault (not after `right Nano not answering`) | Read the message above it. |
 | `T:MODE=A ST=6 FLT=0 ...` | Telemetry for the dashboard, once per second | Nothing. The keys are explained in [`../Dashboard/README.md`](../Dashboard/README.md). To switch it off, set `SEND_TELEMETRY = false` in `include/config/Settings.h`. |
 
 ## Stop
