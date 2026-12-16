@@ -88,9 +88,9 @@ FONT = 'Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif'
 AXIS_GREY = '#94a3b8'
 GRID_GREY = '#eef1f5'
 GRAPH_STYLE = 'w-full h-56'
-VOLTS_TOP = 25.0
-AMPS_TOP = 1.5
-WATTS_TOP = 15.0
+VOLTS_LOWEST_TOP = 5.0
+AMPS_LOWEST_TOP = 0.1
+WATTS_LOWEST_TOP = 0.5
 VOLTS_COLOUR = '#2a78d6'
 AMPS_COLOUR = '#c2410c'
 WATTS_COLOUR = '#15803d'
@@ -107,7 +107,7 @@ AXIS_STYLE = {'axisLabel': {'color': AXIS_GREY, 'hideOverlap': True},
 
 
 def graph(title: str, top: float, colour: str) -> ui.echart:
-    """Add one live graph: the time along the bottom, the values from 0 to `top` up the side."""
+    """Add one live graph: the time along the bottom, the values from 0 to `top` up the side (draw_graphs moves the top)."""
     return ui.echart({
         'animation': False,
         'color': [colour],
@@ -228,9 +228,9 @@ def index() -> None:
         with ui.column().classes('card w-full gap-2'):
             ui.label('Graphs · last 10 minutes').classes('eyebrow')
             with ui.element('div').classes('grid grid-cols-3 gap-5 w-full'):
-                volts_graph = graph('Panel voltage U in V', VOLTS_TOP, VOLTS_COLOUR)
-                amps_graph = graph('Panel current I in A', AMPS_TOP, AMPS_COLOUR)
-                watts_graph = graph('Panel power P in W', WATTS_TOP, WATTS_COLOUR)
+                volts_graph = graph('Panel voltage U in V', VOLTS_LOWEST_TOP, VOLTS_COLOUR)
+                amps_graph = graph('Panel current I in A', AMPS_LOWEST_TOP, AMPS_COLOUR)
+                watts_graph = graph('Panel power P in W', WATTS_LOWEST_TOP, WATTS_COLOUR)
 
         with ui.column().classes('card w-full gap-2'):
             ui.label('Energy · the area of each green block is the energy it added').classes('eyebrow')
@@ -323,9 +323,11 @@ def index() -> None:
     def draw_graphs() -> None:
         now = time.time()
         start, end = history.window(now)
-        for chart, points in zip((volts_graph, amps_graph, watts_graph), history.series(now)):
+        lowest_tops = (VOLTS_LOWEST_TOP, AMPS_LOWEST_TOP, WATTS_LOWEST_TOP)
+        for chart, points, lowest_top in zip((volts_graph, amps_graph, watts_graph), history.series(now), lowest_tops):
             chart.options['xAxis']['min'] = start
             chart.options['xAxis']['max'] = end
+            chart.options['yAxis']['max'] = history.clean_top(history.highest(points), lowest_top)
             chart.options['series'][0]['data'] = points
             chart.update()
 
