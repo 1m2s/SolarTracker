@@ -125,6 +125,37 @@ def test_curves_energy_runs_flat_to_now_when_the_readings_stop():
     assert energy_points[-1] == [(START + 300.0) * 1000.0, approx(WATTS / 60.0, abs=0.001)]
 
 
+def test_blocks_have_the_power_and_energy_of_each_minute():
+    add_seconds(0, 60)
+    start_ms, end_ms, block_watts, block_wh = energy.blocks(START + 60)[0]
+    assert (start_ms, end_ms) == (START * 1000, (START + 60) * 1000)
+    assert block_watts == approx(WATTS, abs=0.01)
+    assert block_wh == approx(WATTS / 60, abs=0.001)
+
+
+def test_minutes_with_the_same_power_form_one_level():
+    add_seconds(0, 180)
+    levels = energy.levels(START + 180)
+    assert len(levels) == 1
+    assert len(levels[0]) == 5
+    assert levels[0][1] == (START + 180) * 1000
+    assert levels[0][3] == approx(3 * WATTS / 60, abs=0.002)
+
+
+def test_a_power_change_starts_a_new_level():
+    add_seconds(0, 120)
+    add_seconds(120, 240, SUM_A1 // 2)
+    levels = energy.levels(START + 240)
+    assert len(levels) == 2
+    assert levels[1][2] < levels[0][2]
+
+
+def test_a_minute_without_a_reading_ends_the_level():
+    add_seconds(0, 60)
+    add_seconds(120, 180)
+    assert len(energy.levels(START + 180)) == 2
+
+
 def test_window_is_at_least_ten_minutes_from_the_first_reading():
     assert energy.window(START) == (START * 1000.0, (START + 600.0) * 1000.0)
     energy.add(START, SUM_A0, SUM_A1)
@@ -157,25 +188,30 @@ def test_clear_forgets_the_start_and_the_minutes():
     assert energy.minute_means() == (None, [])
 
 
-def test_last_minute_watts_is_the_last_finished_minute():
+def test_level_watts_is_none_before_the_first_full_minute():
+    add_seconds(0, 30)
+    assert energy.level_watts(START + 30) is None
+
+
+def test_level_watts_does_not_change_within_a_minute():
     add_seconds(0, 60)
-    add_seconds(60, 90, 0)
-    assert energy.last_minute_watts(START + 90.0) == approx(WATTS)
-    add_seconds(90, 125, 0)
-    assert energy.last_minute_watts(START + 125.0) == approx(0.0)
+    first = energy.level_watts(START + 60)
+    add_seconds(60, 90, SUM_A1 // 2)
+    assert energy.level_watts(START + 90) == first
+    assert first == approx(WATTS, abs=0.01)
 
 
-def test_last_minute_watts_is_the_running_minute_before_the_first_one_is_finished():
-    add_seconds(0, 20)
-    assert energy.last_minute_watts(START + 20.0) == approx(WATTS)
-
-
-def test_last_minute_watts_is_none_without_a_reading_in_the_last_minute():
-    assert energy.last_minute_watts(START) is None
+def test_level_watts_stays_the_same_while_the_level_goes_on():
     add_seconds(0, 60)
-    assert energy.last_minute_watts(START + 119.0) == approx(WATTS)
-    assert energy.last_minute_watts(START + 120.0) is None
-    assert energy.last_minute_watts(START + 3600.0) is None
+    first = energy.level_watts(START + 60)
+    add_seconds(60, 180, SUM_A1 + 40)
+    assert energy.level_watts(START + 180) == first
+
+
+def test_level_watts_follows_a_new_level_after_its_first_full_minute():
+    add_seconds(0, 60)
+    add_seconds(60, 120, SUM_A1 // 2)
+    assert energy.level_watts(START + 120) < WATTS * 0.9
 
 
 def test_hour_wh_is_the_power_times_one_hour():
@@ -183,21 +219,12 @@ def test_hour_wh_is_the_power_times_one_hour():
     assert energy.hour_wh(None) is None
 
 
-def test_hour_curve_is_a_straight_line_over_sixty_minutes():
-    assert energy.hour_curve(2.0) == [[0.0, 0.0], [60.0, 2.0]]
-    assert energy.hour_curve(None) == []
+def test_level_hour_text():
+    add_seconds(0, 60)
+    text = energy.level_hour_text(START + 60)
+    assert text.startswith(f'At the current level ({WATTS:.2f} W), one hour would give about')
+    assert text.endswith(f'{WATTS:.2f} Wh.')
 
 
-def test_hour_text():
-    assert energy.hour_text(2.0) == 'E ≈ 2.00 Wh'
-    assert energy.hour_text(None) == 'E ≈ ? Wh'
-
-
-def test_hour_kwh_text():
-    assert energy.hour_kwh_text(2.0) == '= 0.00200 kWh in one hour'
-    assert energy.hour_kwh_text(None) == ''
-
-
-def test_hour_note_text():
-    assert energy.hour_note_text(2.04).startswith('Theoretical, not measured. The average power of the last minute (2.0 W)')
-    assert energy.hour_note_text(None) == energy.NO_HOUR_NOTE
+def test_level_hour_text_before_the_first_full_minute():
+    assert energy.level_hour_text(START) == energy.NO_LEVEL_NOTE

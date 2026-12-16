@@ -13,8 +13,9 @@ minute without a reading counts as 0 Wh. It does not matter where the light
 comes from: only the measured power is used.
 The minutes are kept in memory only: they are gone when app.py stops.
 
-There is also a theoretical value: the energy one hour would give if the power
-stayed as it was in the last minute. That one is not measured.
+Neighbouring minutes with about the same power form a level. There is also one
+theoretical line: the energy one hour would give at the power of the current
+level. That one is not measured.
 """
 
 import threading
@@ -24,15 +25,17 @@ import power
 
 MINUTE_S = 60.0
 SECONDS_PER_HOUR = 3600.0
+HOUR_H = 1.0
 MS_PER_S = 1000.0
 WH_PER_KWH = 1000.0
 MIN_WINDOW_S = 600.0
-HOUR_MIN = 60.0
 WATT_DECIMALS = 2
 WH_DECIMALS = 3
+LEVEL_TOLERANCE = 0.1
+MIN_LEVEL_W = 0.01
 
 NO_READING_NOTE = 'No power reading yet. The energy is added up from the first reading on.'
-NO_HOUR_NOTE = 'No power reading in the last minute.'
+NO_LEVEL_NOTE = 'One hour at the current level: shown after the first full minute.'
 
 start = None
 sums = []
@@ -119,6 +122,54 @@ def curves(now: float) -> tuple[list, list]:
     return power_points, energy_points
 
 
+def blocks(now: float) -> list:
+    """Give back one block `[start ms, end ms, average power in W, energy in Wh]` for every minute with a reading.
+
+    The area of a block (its power times its length in hours) is the energy of that minute.
+    """
+    first, means = minute_means()
+    if first is None:
+        return []
+    result = []
+    for minute, mean_watts in enumerate(means):
+        if mean_watts is None:
+            continue
+        minute_start = first + minute * MINUTE_S
+        seconds = minute_seconds(minute, first, now)
+        result.append([minute_start * MS_PER_S, (minute_start + seconds) * MS_PER_S,
+                       round(mean_watts, WATT_DECIMALS), round(minute_wh(mean_watts, seconds), WH_DECIMALS)])
+    return result
+
+
+def levels(now: float, full_only: bool = False) -> list:
+    """Give back the blocks merged into levels `[start ms, end ms, average power in W, energy in Wh, first power in W]`.
+
+    Neighbouring minutes join one level while their power stays within LEVEL_TOLERANCE of the
+    level's first minute. A minute without a reading ends the level. The energy of a level is the
+    energy of its minutes added up; its power is the average power of its minutes, weighted by their length.
+    The first power is the power of the level's first minute; it stays the same for the whole level.
+    With `full_only`, the running minute is left out, so the levels do not change within a minute.
+    """
+    result = []
+    level_watts = None
+    for start_ms, end_ms, block_watts, block_wh in blocks(now):
+        if full_only and end_ms - start_ms < MINUTE_S * MS_PER_S:
+            continue
+        joins = (result and level_watts is not None and start_ms == result[-1][1]
+                 and abs(block_watts - level_watts) <= LEVEL_TOLERANCE * max(level_watts, MIN_LEVEL_W))
+        if joins:
+            level = result[-1]
+            level[2] = (level[2] * (level[1] - level[0]) + block_watts * (end_ms - start_ms)) / (end_ms - level[0])
+            level[1] = end_ms
+            level[3] = round(level[3] + block_wh, WH_DECIMALS)
+        else:
+            level_watts = block_watts
+            result.append([start_ms, end_ms, block_watts, block_wh, block_watts])
+    for level in result:
+        level[2] = round(level[2], WATT_DECIMALS)
+    return result
+
+
 def window(now: float) -> tuple[float, float]:
     """Give back the start and the end of the energy graph's time axis, in milliseconds.
 
@@ -150,59 +201,35 @@ def note_text(now: float) -> str:
     if first is None:
         return NO_READING_NOTE
     since = time.strftime('%H:%M', time.localtime(first))
-    return (f'Measured since {since} ({(now - first) / MINUTE_S:.0f} min). The power is averaged over each '
-            'minute and added up. A minute without a reading counts as 0 Wh.')
+    return (f'Measured since {since} ({(now - first) / MINUTE_S:.0f} min). Each green block is one minute: '
+            'its height is the power. Minutes with about the same power form one level; the number above it is the energy it added. '
+            'The purple line adds the areas up.')
 
 
-def last_minute_watts(now: float) -> float | None:
-    """Give back the average power of the last finished minute, or None without a reading in it.
+def level_watts(now: float) -> float | None:
+    """Give back the power of the current level's first full minute in W, or None before the first full minute.
 
-    Before the first minute is finished, the average of the running minute so far is given back.
+    It stays the same until a new level starts.
     """
-    first, means = minute_means()
-    if first is None or now < first:
+    full_levels = levels(now, full_only=True)
+    if not full_levels:
         return None
-    running = int((now - first) // MINUTE_S)
-    wanted = max(running - 1, 0)
-    if wanted >= len(means):
-        return None
-    return means[wanted]
+    return full_levels[-1][4]
 
 
 def hour_wh(mean_watts: float | None) -> float | None:
     """Give back the energy of one hour in Wh if the power stayed at `mean_watts`, or None."""
     if mean_watts is None:
         return None
-    return mean_watts * HOUR_MIN * MINUTE_S / SECONDS_PER_HOUR
+    return mean_watts * HOUR_H
 
 
-def hour_curve(mean_watts: float | None) -> list:
-    """Give back the graph points `[minutes, Wh]` of that hour: a straight line from 0 to the energy of the hour."""
-    if mean_watts is None:
-        return []
-    return [[0.0, 0.0], [HOUR_MIN, round(hour_wh(mean_watts), WH_DECIMALS)]]
-
-
-def hour_text(mean_watts: float | None) -> str:
-    """Give back the headline of the theoretical hour, for example `E ≈ 2.00 Wh`. None is shown as a question mark."""
-    if mean_watts is None:
-        return 'E ≈ ? Wh'
-    return f'E ≈ {hour_wh(mean_watts):.2f} Wh'
-
-
-def hour_kwh_text(mean_watts: float | None) -> str:
-    """Give back the same energy in kWh as a short line, or an empty text without a reading."""
-    if mean_watts is None:
-        return ''
-    return f'= {hour_wh(mean_watts) / WH_PER_KWH:.5f} kWh in one hour'
-
-
-def hour_note_text(mean_watts: float | None) -> str:
-    """Give back the note under the theoretical headline: how the value was made, or why there is none."""
-    if mean_watts is None:
-        return NO_HOUR_NOTE
-    return (f'Theoretical, not measured. The average power of the last minute ({mean_watts:.1f} W) times one '
-            'hour. It holds only if the light and the load stay as they are now.')
+def level_hour_text(now: float) -> str:
+    """Give back the one theoretical line: the energy one hour would give at the power of the current level."""
+    watts = level_watts(now)
+    if watts is None:
+        return NO_LEVEL_NOTE
+    return f'At the current level ({watts:.2f} W), one hour would give about {hour_wh(watts):.2f} Wh.'
 
 
 def clear() -> None:

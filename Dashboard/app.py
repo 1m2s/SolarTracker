@@ -95,8 +95,10 @@ VOLTS_COLOUR = '#2a78d6'
 AMPS_COLOUR = '#c2410c'
 WATTS_COLOUR = '#15803d'
 ENERGY_COLOUR = '#7c3aed'
-HOUR_COLOUR = '#0891b2'
 ENERGY_GRAPH_STYLE = 'grow min-w-0 h-72'
+ENERGY_HALF_STYLE = 'w-full h-44'
+SMALL_TITLE = {'fontSize': 12, 'fontWeight': 600, 'color': '#334155'}
+BLOCK_STYLE = {'color': WATTS_COLOUR, 'opacity': 0.12, 'borderColor': '#ffffff', 'borderWidth': 1}
 ENERGY_S = 2.0
 
 AXIS_STYLE = {'axisLabel': {'color': AXIS_GREY, 'hideOverlap': True},
@@ -120,41 +122,42 @@ def graph(title: str, top: float, colour: str) -> ui.echart:
     }).classes(GRAPH_STYLE)
 
 
-def energy_graph() -> ui.echart:
-    """Add the energy graph: the average power of each minute and the measured energy so far."""
+def power_blocks_graph() -> ui.echart:
+    """Add the power graph of the Energy block: one green block per minute at its average power."""
     return ui.echart({
         'animation': False,
-        'color': [WATTS_COLOUR, ENERGY_COLOUR],
+        'color': [WATTS_COLOUR],
         'textStyle': {'fontFamily': FONT},
-        'legend': {'right': 60, 'top': 0, 'textStyle': {'color': '#475569'}},
-        'grid': {'left': 45, 'right': 55, 'top': 40, 'bottom': 28},
+        'title': {'text': 'Power in W (one block per level)', 'left': 0, 'textStyle': SMALL_TITLE},
+        'grid': {'left': 50, 'right': 20, 'top': 52, 'bottom': 24},
         'tooltip': {'trigger': 'axis'},
         'xAxis': {'type': 'time', **AXIS_STYLE, 'splitLine': {'show': False}},
-        'yAxis': [{'type': 'value', 'min': 0, 'max': WATTS_TOP, 'name': 'W', **AXIS_STYLE},
-                  {'type': 'value', 'min': 0, 'name': 'Wh', **AXIS_STYLE, 'splitLine': {'show': False}}],
+        'yAxis': {'type': 'value', 'min': 0, 'splitNumber': 3, **AXIS_STYLE},
         'series': [
-            {'type': 'line', 'name': 'Average power per minute in W', 'data': [], 'showSymbol': False,
-             'step': 'end', 'areaStyle': {'opacity': 0.12}},
-            {'type': 'line', 'name': 'Measured energy in Wh', 'data': [], 'showSymbol': False, 'yAxisIndex': 1},
+            {'type': 'line', 'name': 'Average power in W', 'data': [], 'showSymbol': False, 'step': 'end',
+             'markArea': {'silent': True, 'itemStyle': BLOCK_STYLE,
+                          'label': {'position': 'top', 'color': '#14532d', 'fontSize': 11, 'fontWeight': 600},
+                          'data': []}},
         ],
-    }).classes(ENERGY_GRAPH_STYLE)
+    }).classes(ENERGY_HALF_STYLE)
 
 
-def hour_graph() -> ui.echart:
-    """Add the graph of the theoretical hour: the energy if the power stayed as in the last minute, dashed."""
+def energy_line_graph() -> ui.echart:
+    """Add the energy graph of the Energy block: the blocks above added up."""
     return ui.echart({
         'animation': False,
-        'color': [HOUR_COLOUR],
+        'color': [ENERGY_COLOUR],
         'textStyle': {'fontFamily': FONT},
-        'legend': {'right': 60, 'top': 0, 'textStyle': {'color': '#475569'}},
-        'grid': {'left': 45, 'right': 55, 'top': 40, 'bottom': 40},
+        'title': {'text': 'Energy in Wh (the block areas added up)', 'left': 0, 'textStyle': SMALL_TITLE},
+        'grid': {'left': 50, 'right': 20, 'top': 44, 'bottom': 24},
         'tooltip': {'trigger': 'axis'},
-        'xAxis': {'type': 'value', 'min': 0, 'max': energy.HOUR_MIN, 'interval': 10, 'name': 'minutes',
-                  'nameLocation': 'middle', 'nameGap': 24, **AXIS_STYLE, 'splitLine': {'show': False}},
-        'yAxis': {'type': 'value', 'min': 0, 'name': 'Wh', **AXIS_STYLE},
-        'series': [{'type': 'line', 'name': 'Theoretical energy in Wh', 'data': [], 'showSymbol': False,
-                    'lineStyle': {'type': 'dashed', 'width': 2}}],
-    }).classes(ENERGY_GRAPH_STYLE)
+        'xAxis': {'type': 'time', **AXIS_STYLE, 'splitLine': {'show': False}},
+        'yAxis': {'type': 'value', 'min': 0, 'splitNumber': 3, **AXIS_STYLE},
+        'series': [
+            {'type': 'line', 'name': 'Energy in Wh', 'data': [], 'showSymbol': False, 'lineStyle': {'width': 2},
+},
+        ],
+    }).classes(ENERGY_HALF_STYLE)
 
 
 def tile(caption: str, colour: str) -> ui.label:
@@ -230,20 +233,16 @@ def index() -> None:
                 watts_graph = graph('Panel power P in W', WATTS_TOP, WATTS_COLOUR)
 
         with ui.column().classes('card w-full gap-2'):
-            ui.label('Energy · measured power added up over time').classes('eyebrow')
+            ui.label('Energy · the area of each green block is the energy it added').classes('eyebrow')
             with ui.row().classes('w-full no-wrap items-center gap-8'):
                 with ui.column().classes('gap-1 shrink-0 w-72'):
                     energy_label = ui.label().classes(PANEL_STYLE)
                     energy_kwh = ui.label().classes('text-sm text-slate-600')
+                    energy_hour = ui.label().classes('text-sm text-slate-700')
                     energy_note = ui.label().classes(NOTE_STYLE)
-                energy_chart = energy_graph()
-            ui.label('Theoretical · if the power stays like this for one hour').classes('eyebrow mt-4')
-            with ui.row().classes('w-full no-wrap items-center gap-8'):
-                with ui.column().classes('gap-1 shrink-0 w-72'):
-                    hour_label = ui.label().classes(PANEL_STYLE)
-                    hour_kwh = ui.label().classes('text-sm text-slate-600')
-                    hour_note = ui.label().classes(NOTE_STYLE)
-                hour_chart = hour_graph()
+                with ui.column().classes('grow min-w-0 gap-0'):
+                    power_chart = power_blocks_graph()
+                    energy_chart = energy_line_graph()
 
         with ui.column().classes('card w-full gap-2'):
             ui.label('Messages').classes('eyebrow')
@@ -340,19 +339,19 @@ def index() -> None:
 
         energy_label.text = energy.energy_text(energy_wh)
         energy_kwh.text = energy.kwh_text(energy_wh)
+        energy_hour.text = energy.level_hour_text(now)
         energy_note.text = energy.note_text(now)
-        energy_chart.options['xAxis']['min'] = start
-        energy_chart.options['xAxis']['max'] = end
-        energy_chart.options['series'][0]['data'] = power_points
-        energy_chart.options['series'][1]['data'] = energy_points
+        power_chart.options['series'][0]['markArea']['data'] = [
+            [{'xAxis': start_ms, 'yAxis': 0, 'name': f'+{block_wh:.3f} Wh'}, {'xAxis': end_ms, 'yAxis': block_watts}]
+            for start_ms, end_ms, block_watts, block_wh, _ in energy.levels(now)]
+        for chart in (power_chart, energy_chart):
+            chart.options['xAxis']['min'] = start
+            chart.options['xAxis']['max'] = end
+        power_chart.options['series'][0]['data'] = power_points
+        energy_chart.options['series'][0]['data'] = energy_points
+        power_chart.update()
         energy_chart.update()
 
-        last_watts = energy.last_minute_watts(now)
-        hour_label.text = energy.hour_text(last_watts)
-        hour_kwh.text = energy.hour_kwh_text(last_watts)
-        hour_note.text = energy.hour_note_text(last_watts)
-        hour_chart.options['series'][0]['data'] = energy.hour_curve(last_watts)
-        hour_chart.update()
 
     ui.timer(ENERGY_S, draw_energy)
 

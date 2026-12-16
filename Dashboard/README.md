@@ -51,7 +51,7 @@ The page loads the fonts Inter and JetBrains Mono from Google Fonts. Without int
 | Side view | The tracker seen from the side: the panel tilted by `EL` (0° = upright, 90° = flat) and the height of the sun `SEL`, both on a scale from 0° (the horizon) to 90° (straight up). Below the horizon the sun is an empty circle at 0°. The tilt is the last target the right Nano took, not a measured angle. The view compares heights only; the compass shows whether the panel is turned towards the sun. Grey = last known values. |
 | Top view | The tracker seen from above with north up, on the same circle as the compass: the base plate as it stands on the ground (its board side faces the direction `PAN`), the panel as a bar with an arrow showing where it faces now, and the sun. The base is only drawn with the IMU switch on, because `PAN` is only measured then. The panel direction comes from `AZ`, the last target the right Nano took, not a measured angle. Grey = last known values. |
 | Graphs | Panel voltage, current and power over the last 10 minutes, one point per telemetry line. The axes are fixed (0 to 15 V, 0 to 1.5 A, 0 to 15 W), so the noise stays small. A break in a line means there was no reading. The graphs start empty every time `app.py` starts. |
-| Energy | The energy the panel has given since the first power reading, in Wh and kWh. Measured: the power is averaged over each minute and the minutes are added up, so it works with any light source. The graph shows the average power of each minute (steps) and the energy so far (rising line). The running minute counts with the time passed so far. A minute without a reading counts as 0 Wh. `E = ? Wh` means there was no power reading yet. With nothing plugged into the USB socket the noise is added up too, so the energy rises a little. The count starts again every time `app.py` starts. Under it, "Theoretical": the energy one hour would give if the power stayed as in the last finished minute (average power of that minute times one hour), as a dashed line over 60 minutes. Not measured: it holds only if the light and the load stay as they are now. `E ≈ ? Wh` means there was no power reading in the last minute. |
+| Energy | The energy the panel has given since the first power reading, in Wh and kWh. Measured: the power is averaged over each minute and the minutes are added up, so it works with any light source. Two graphs on the same time axis. Top: the power as green blocks; neighbouring minutes whose power stays within 10 % of the first one form one level (one block), and the number above a block is the energy it added. Bottom: the energy so far, the block areas added up (purple line). The running minute counts with the time passed so far. A minute without a reading counts as 0 Wh and ends a level. `E = ? Wh` means there was no power reading yet. With nothing plugged into the USB socket the noise is added up too, so the energy rises a little. The count starts again every time `app.py` starts. Under the headline one theoretical line: the energy one hour would give at the power of the current level (full minutes only, so it changes only when a new level starts). Not measured. |
 | Messages | Every line from the Nano except the `T:` lines. The reason for a problem line is here. |
 
 ## Files
@@ -134,9 +134,9 @@ $$E = \int P \, dt \approx \sum_k \bar{P}_k \cdot \Delta t_k \quad [\text{Wh}]$$
 
 Example: 6 W for one minute gives $6\ \text{W} \cdot \tfrac{1}{60}\ \text{h} = 0.1\ \text{Wh}$.
 
-Theoretical energy of one hour, from the average power of the last finished minute:
+Theoretical energy of one hour, from the power of the current level:
 
-$$E_{1\,\text{h}} \approx \bar{P}_{\text{last minute}} \cdot 1\ \text{h}$$
+$$E_{1\,\text{h}} \approx \bar{P}_{\text{current level}} \cdot 1\ \text{h}$$
 
 Example: 2 W gives 2 Wh = 0.002 kWh.
 
