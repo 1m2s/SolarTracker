@@ -345,6 +345,7 @@ def index() -> None:
         now = time.time()
         energy_wh = energy.total_wh(now)
         power_points, energy_points = energy.curves(now)
+        level_list = energy.levels(now)
         start, end = energy.window(now)
         watts_factor, watts_unit = energy.graph_unit(history.highest(power_points), 'W')
         wh_factor, wh_unit = energy.graph_unit(energy_wh, 'Wh')
@@ -354,15 +355,16 @@ def index() -> None:
         energy_hour.text = energy.level_hour_text(now)
         energy_note.text = energy.note_text(now)
         power_chart.options['series'][0]['markArea']['data'] = [
-            [{'xAxis': start_ms, 'yAxis': 0, 'name': f'+{block_wh:.3f} Wh'},
+            [{'xAxis': start_ms, 'yAxis': 0, 'name': energy.block_label(start_ms, end_ms, block_wh, start, end)},
              {'xAxis': end_ms, 'yAxis': block_watts * watts_factor}]
-            for start_ms, end_ms, block_watts, block_wh, _ in energy.levels(now)]
+            for start_ms, end_ms, block_watts, block_wh, _ in level_list]
         for chart in (power_chart, energy_chart):
             chart.options['xAxis']['min'] = start
             chart.options['xAxis']['max'] = end
         power_chart.options['title']['text'] = POWER_BLOCKS_TITLE.format(unit=watts_unit)
         energy_chart.options['title']['text'] = ENERGY_LINE_TITLE.format(unit=wh_unit)
-        power_chart.options['series'][0]['data'] = energy.graph_points(power_points, watts_factor, 'W')
+        power_chart.options['series'][0]['data'] = energy.with_level_energy(
+            energy.graph_points(power_points, watts_factor, 'W'), level_list)
         energy_chart.options['series'][0]['data'] = energy.graph_points(energy_points, wh_factor, 'Wh')
         power_chart.update()
         energy_chart.update()

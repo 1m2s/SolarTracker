@@ -36,6 +36,7 @@ LEVEL_TOLERANCE = 0.1
 LEVEL_LEAST_TOLERANCE_W = 0.02
 GRAPH_MILLI_BELOW = 1.0
 GRAPH_DECIMALS = 6
+LABEL_LEAST_SHARE = 0.1
 
 NO_READING_NOTE = 'No power reading yet. The energy is added up from the first reading on.'
 NO_LEVEL_NOTE = 'One hour at the current level: shown after the first full minute.'
@@ -204,6 +205,32 @@ def graph_points(points: list, factor: float, unit: str) -> list:
     return [[milliseconds, None, ''] if value is None
             else [milliseconds, round(value * factor, GRAPH_DECIMALS), power.amount_text(value, unit)]
             for milliseconds, value in points]
+
+
+def with_level_energy(power_graph_points: list, level_list: list) -> list:
+    """Add the energy of its level to the tooltip text of every point of graph_points() that lies in a level.
+
+    For example `25.4 mW` becomes `25.4 mW · block +3.32 mWh`. The points and the levels are in time order.
+    """
+    index = 0
+    for point in power_graph_points:
+        while index < len(level_list) and level_list[index][1] <= point[0]:
+            index += 1
+        if index < len(level_list) and level_list[index][0] <= point[0]:
+            point[2] += f' · block +{power.amount_text(level_list[index][3], "Wh")}'
+    return power_graph_points
+
+
+def block_label(start_ms: float, end_ms: float, block_wh: float, axis_start: float, axis_end: float) -> str:
+    """Give back the label above a block: the energy it added, for example `+3.32 mWh`.
+
+    A block narrower than LABEL_LEAST_SHARE (10 %) of the time axis from `axis_start` to `axis_end` gets
+    an empty label, so labels do not lie on top of each other when the graph covers a long time.
+    Its energy still shows in the tooltip (with_level_energy).
+    """
+    if end_ms - start_ms < LABEL_LEAST_SHARE * (axis_end - axis_start):
+        return ''
+    return f'+{power.amount_text(block_wh, "Wh")}'
 
 
 def window(now: float) -> tuple[float, float]:

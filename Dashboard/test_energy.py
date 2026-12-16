@@ -192,6 +192,9 @@ def test_a_small_power_that_wanders_a_little_forms_one_level_with_its_exact_ener
     assert len(levels) == 1
     assert levels[0][3] == approx(4 * (SMALL_WATTS[0] + SMALL_WATTS[1]) / 60)
     assert levels[0][3] == approx(0.0033, abs=0.0001)
+    start, end = energy.window(START + 480)
+    label = energy.block_label(levels[0][0], levels[0][1], levels[0][3], start, end)
+    assert label == '+3.34 mWh'
 
 
 def test_energy_line_rises_at_every_point_with_a_constant_power():
@@ -267,6 +270,27 @@ def test_energy_graph_points_rise_at_every_point_with_a_constant_small_power():
         assert unit == 'mWh'
         values = [value for _, value, _ in energy.graph_points(energy_points, factor, 'Wh')]
         assert all(later > earlier for earlier, later in zip(values, values[1:]))
+
+
+def test_block_label_shows_the_energy_with_the_text_rule():
+    assert energy.block_label(0.0, 60000.0, 0.000417, 0.0, 600000.0) == '+0.417 mWh'
+    assert energy.block_label(0.0, 600000.0, 1.25, 0.0, 600000.0) == '+1.25 Wh'
+
+
+def test_block_narrower_than_a_tenth_of_the_time_axis_has_no_label():
+    assert energy.block_label(0.0, 60000.0, 0.0033, 0.0, 600001.0) == ''
+    assert energy.block_label(0.0, 60000.0, 0.0033, 0.0, 3600000.0) == ''
+
+
+def test_power_tooltip_shows_the_energy_of_the_block():
+    add_small_minutes(0, 3)
+    add_seconds(240, 300)
+    power_points, _ = energy.curves(START + 300)
+    level_list = energy.levels(START + 300)
+    texts = [text for _, _, text in energy.with_level_energy(energy.graph_points(power_points, 1000.0, 'W'), level_list)]
+    small_level = power.amount_text(level_list[0][3], 'Wh')
+    assert texts == [f'24.4 mW · block +{small_level}', f'25.7 mW · block +{small_level}', f'24.4 mW · block +{small_level}',
+                     '', f'{WATTS:.2f} W · block +{power.amount_text(WATTS / 60, "Wh")}', f'{WATTS:.2f} W']
 
 
 def test_window_is_at_least_ten_minutes_from_the_first_reading():
