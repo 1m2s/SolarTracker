@@ -25,7 +25,7 @@ MILLI_PREFIX = 'm'
 SIGNIFICANT_DIGITS = 3
 
 NOISE_NOTE = ('Calculated from A0 and A1. With nothing plugged into the USB socket no current flows: '
-              'a current up to about 0.05 A, and the power that goes with it, is measurement noise.')
+              'the current and the power shown then are measurement noise.')
 
 
 def pin_volts(total: int | None) -> float | None:

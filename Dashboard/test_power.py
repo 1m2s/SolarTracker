@@ -110,6 +110,10 @@ def test_amount_text_of_a_current_is_in_ma_below_1_a():
     assert power.symbol_text('I', None, 'A') == 'I = ? A'
 
 
+def test_noise_note_names_no_number():
+    assert not any(character.isdigit() for character in power.NOISE_NOTE.replace('A0', '').replace('A1', ''))
+
+
 def test_symbol_text():
     assert power.symbol_text('P', 0.0254, 'W') == 'P = 25.4 mW'
     assert power.symbol_text('P', 3.4, 'W') == 'P = 3.40 W'
