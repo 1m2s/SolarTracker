@@ -229,8 +229,7 @@ def test_a_small_power_that_wanders_a_little_forms_one_level_with_its_exact_ener
     assert levels[0][3] == approx(4 * (SMALL_WATTS[0] + SMALL_WATTS[1]) / 60)
     assert levels[0][3] == approx(0.0033, abs=0.0001)
     start, end = energy.window(START + 480)
-    label = energy.block_label(levels[0][0], levels[0][1], levels[0][3], start, end)
-    assert label == '+3.34 mWh'
+    assert energy.block_labels(levels, start, end) == ['+3.34 mWh']
 
 
 def test_energy_line_rises_at_every_point_with_a_constant_power():
@@ -308,14 +307,30 @@ def test_energy_graph_points_rise_at_every_point_with_a_constant_small_power():
         assert all(later > earlier for earlier, later in zip(values, values[1:]))
 
 
-def test_block_label_shows_the_energy_with_the_text_rule():
-    assert energy.block_label(0.0, 60000.0, 0.000417, 0.0, 600000.0) == '+0.417 mWh'
-    assert energy.block_label(0.0, 600000.0, 1.25, 0.0, 600000.0) == '+1.25 Wh'
+def level(first_minute: float, last_minute: float, wh: float) -> list:
+    """Give back one level like levels() does, from minute `first_minute` to `last_minute` of a time axis that starts at 0."""
+    return [first_minute * 60000.0, last_minute * 60000.0, wh * 60.0 / (last_minute - first_minute), wh, 0.0]
 
 
-def test_block_narrower_than_a_tenth_of_the_time_axis_has_no_label():
-    assert energy.block_label(0.0, 60000.0, 0.0033, 0.0, 600001.0) == ''
-    assert energy.block_label(0.0, 60000.0, 0.0033, 0.0, 3600000.0) == ''
+def test_block_labels_show_the_energy_with_the_text_rule():
+    assert energy.block_labels([level(0, 1, 0.000417), level(1, 10, 1.25)], 0.0, 600000.0) == ['+0.417 mWh', '+1.25 Wh']
+    assert energy.block_labels([], 0.0, 600000.0) == []
+
+
+def test_a_short_block_between_two_long_ones_keeps_its_label():
+    levels = [level(0, 26, 0.0102), level(26, 32, 0.0155), level(33, 72, 0.0182)]
+    assert energy.block_labels(levels, 0.0, 72 * 60000.0) == ['+10.2 mWh', '+15.5 mWh', '+18.2 mWh']
+    assert energy.block_labels(levels, 0.0, 300 * 60000.0) == ['+10.2 mWh', '', '+18.2 mWh']
+
+
+def test_of_crowded_short_blocks_the_one_with_the_most_energy_keeps_its_label():
+    levels = [level(30, 31, 0.001), level(31, 32, 0.003), level(32, 33, 0.002)]
+    assert energy.block_labels(levels, 0.0, 60 * 60000.0) == ['', '+3.00 mWh', '']
+
+
+def test_one_minute_blocks_next_to_each_other_all_keep_their_labels_in_the_first_ten_minutes():
+    levels = [level(0, 1, 0.001), level(1, 2, 0.003), level(2, 3, 0.002)]
+    assert energy.block_labels(levels, 0.0, 600000.0) == ['+1.00 mWh', '+3.00 mWh', '+2.00 mWh']
 
 
 def test_power_tooltip_shows_the_energy_of_the_block():

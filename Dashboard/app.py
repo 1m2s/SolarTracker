@@ -355,9 +355,10 @@ def index() -> None:
         energy_hour.text = energy.level_hour_text(now)
         energy_note.text = energy.note_text(now)
         power_chart.options['series'][0]['markArea']['data'] = [
-            [{'xAxis': start_ms, 'yAxis': 0, 'name': energy.block_label(start_ms, end_ms, block_wh, start, end)},
+            [{'xAxis': start_ms, 'yAxis': 0, 'name': label},
              {'xAxis': end_ms, 'yAxis': block_watts * watts_factor}]
-            for start_ms, end_ms, block_watts, block_wh, _ in level_list]
+            for (start_ms, end_ms, block_watts, _, _), label
+            in zip(level_list, energy.block_labels(level_list, start, end))]
         for chart in (power_chart, energy_chart):
             chart.options['xAxis']['min'] = start
             chart.options['xAxis']['max'] = end

@@ -39,7 +39,7 @@ LEVEL_TOLERANCE = 0.1
 LEVEL_LEAST_TOLERANCE_W = 0.02
 GRAPH_MILLI_BELOW = 1.0
 GRAPH_DECIMALS = 6
-LABEL_LEAST_SHARE = 0.1
+LABEL_WIDTH_SHARE = 0.09
 
 NO_READING_NOTE = 'No power reading yet. The energy is added up from the first reading on.'
 NO_LEVEL_NOTE = 'One hour at the current level: shown after the first full minute.'
@@ -247,16 +247,24 @@ def with_level_energy(power_graph_points: list, level_list: list) -> list:
     return power_graph_points
 
 
-def block_label(start_ms: float, end_ms: float, block_wh: float, axis_start: float, axis_end: float) -> str:
-    """Give back the label above a block: the energy it added, for example `+3.32 mWh`.
+def block_labels(level_list: list, axis_start: float, axis_end: float) -> list:
+    """Give back the label above every level of levels(): the energy it added, for example `+3.32 mWh`, or an empty text.
 
-    A block narrower than LABEL_LEAST_SHARE (10 %) of the time axis from `axis_start` to `axis_end` gets
-    an empty label, so labels do not lie on top of each other when the graph covers a long time.
-    Its energy still shows in the tooltip (with_level_energy).
+    A label is about LABEL_WIDTH_SHARE (9 %) of the time axis from `axis_start` to `axis_end` wide and sits
+    over the middle of its block. The levels get their labels in the order of their energy, the largest
+    first. A level whose label would lie on a label that is already there gets an empty text, so a short
+    block between two long ones keeps its label and only crowded short blocks lose theirs.
+    The energy of every block still shows in the tooltip (with_level_energy).
     """
-    if end_ms - start_ms < LABEL_LEAST_SHARE * (axis_end - axis_start):
-        return ''
-    return f'+{power.amount_text(block_wh, "Wh")}'
+    label_width = LABEL_WIDTH_SHARE * (axis_end - axis_start)
+    labels = [''] * len(level_list)
+    taken = []
+    for index in sorted(range(len(level_list)), key=lambda number: level_list[number][3], reverse=True):
+        middle = (level_list[index][0] + level_list[index][1]) / 2.0
+        if all(abs(middle - other) >= label_width for other in taken):
+            labels[index] = f'+{power.amount_text(level_list[index][3], "Wh")}'
+            taken.append(middle)
+    return labels
 
 
 def window(now: float) -> tuple[float, float]:
