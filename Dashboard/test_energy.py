@@ -116,9 +116,16 @@ def test_curves_power_has_one_step_per_minute():
 def test_curves_power_breaks_at_a_minute_without_a_reading():
     energy.add(START, SUM_A0, SUM_A1)
     energy.add(START + 130.0, SUM_A0, SUM_A1)
-    power_points, _ = energy.curves(START + 130.0)
+    power_points, _ = energy.curves(START + 180.0)
     assert [value for _, value in power_points] == [approx(7.94, abs=0.01), None,
                                                     approx(7.94, abs=0.01), approx(7.94, abs=0.01)]
+
+
+def test_curves_power_leaves_out_the_running_minute():
+    add_seconds(0, 90)
+    power_points, energy_points = energy.curves(START + 90.0)
+    assert power_points == [[START * 1000.0, approx(WATTS)], [(START + 60.0) * 1000.0, approx(WATTS)]]
+    assert energy_points[-1] == [(START + 90.0) * 1000.0, approx(WATTS * 90.0 / 3600.0)]
 
 
 def test_curves_energy_starts_at_0_and_ends_at_the_total():
@@ -144,6 +151,22 @@ def test_blocks_have_the_power_and_energy_of_each_minute():
     assert (start_ms, end_ms) == (START * 1000, (START + 60) * 1000)
     assert block_watts == approx(WATTS, abs=0.01)
     assert block_wh == approx(WATTS / 60, abs=0.001)
+
+
+def test_running_minute_is_not_in_the_blocks_but_in_the_energy_total():
+    add_seconds(0, 90)
+    blocks = energy.blocks(START + 90)
+    assert len(blocks) == 1
+    assert blocks[0][1] == (START + 60) * 1000
+    assert energy.levels(START + 90)[-1][1] == (START + 60) * 1000
+    assert energy.levels(START + 90)[-1][3] == approx(WATTS / 60)
+    assert energy.total_wh(START + 90) == approx(WATTS * 90 / 3600)
+
+
+def test_blocks_change_only_when_a_minute_is_finished():
+    add_seconds(0, 119)
+    assert len(energy.blocks(START + 119)) == 1
+    assert len(energy.blocks(START + 120)) == 2
 
 
 def test_minutes_with_the_same_power_form_one_level():

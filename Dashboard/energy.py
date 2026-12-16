@@ -13,7 +13,9 @@ minute without a reading counts as 0 Wh. It does not matter where the light
 comes from: only the measured power is used.
 The minutes are kept in memory only: they are gone when app.py stops.
 
-Neighbouring minutes with about the same power form a level. There is also one
+Neighbouring minutes with about the same power form a level. The blocks and
+the levels show finished minutes only, so they change once per minute: the
+running minute is added to them when it is finished. There is also one
 theoretical line: the energy one hour would give at the power of the current
 level. That one is not measured.
 """
@@ -78,6 +80,11 @@ def minute_seconds(minute: int, first: float, now: float) -> float:
     return min(max(now - (first + minute * MINUTE_S), 0.0), MINUTE_S)
 
 
+def finished(minute: int, first: float, now: float) -> bool:
+    """True if the whole minute has passed at the clock time `now`."""
+    return minute_seconds(minute, first, now) == MINUTE_S
+
+
 def minute_wh(mean_watts: float | None, seconds: float) -> float:
     """Give back the energy of one minute in Wh: its average power times its length in hours."""
     if mean_watts is None:
@@ -97,10 +104,11 @@ def total_wh(now: float) -> float | None:
 def curves(now: float) -> tuple[list, list]:
     """Give back two lists of graph points `[milliseconds, value]`.
 
-    The average power of every minute in W (one point at the start of each
-    minute and one at the end of the last) and the energy so far in Wh (one
-    point at the end of each minute, and one at `now`). The values are not
-    rounded, so the energy line rises steadily even at a very small power.
+    The average power of every finished minute in W (one point at the start of
+    each finished minute and one at the end of the last) and the energy so far
+    in Wh, the running minute included (one point at the end of each minute,
+    and one at `now`). The values are not rounded, so the energy line rises
+    steadily even at a very small power.
     """
     first, means = minute_means()
     if first is None:
@@ -114,16 +122,20 @@ def curves(now: float) -> tuple[list, list]:
         seconds = minute_seconds(minute, first, now)
         energy += minute_wh(mean_watts, seconds)
         end = minute_start + seconds
-        power_points.append([minute_start * MS_PER_S, mean_watts])
+        if finished(minute, first, now):
+            power_points.append([minute_start * MS_PER_S, mean_watts])
         energy_points.append([end * MS_PER_S, energy])
-    power_points.append([end * MS_PER_S, power_points[-1][1]])
+    if power_points:
+        power_points.append([power_points[-1][0] + MINUTE_S * MS_PER_S, power_points[-1][1]])
     if now > end:
         energy_points.append([now * MS_PER_S, energy])
     return power_points, energy_points
 
 
 def blocks(now: float) -> list:
-    """Give back one block `[start ms, end ms, average power in W, energy in Wh]` for every minute with a reading.
+    """Give back one block `[start ms, end ms, average power in W, energy in Wh]` for every finished minute with a reading.
+
+    The running minute is left out, so the blocks do not change within a minute.
 
     The area of a block (its power times its length in hours) is the energy of that minute.
     The power and the energy are not rounded: levels() compares and adds up the exact values.
@@ -133,16 +145,15 @@ def blocks(now: float) -> list:
         return []
     result = []
     for minute, mean_watts in enumerate(means):
-        if mean_watts is None:
+        if mean_watts is None or not finished(minute, first, now):
             continue
         minute_start = first + minute * MINUTE_S
-        seconds = minute_seconds(minute, first, now)
-        result.append([minute_start * MS_PER_S, (minute_start + seconds) * MS_PER_S,
-                       mean_watts, minute_wh(mean_watts, seconds)])
+        result.append([minute_start * MS_PER_S, (minute_start + MINUTE_S) * MS_PER_S,
+                       mean_watts, minute_wh(mean_watts, MINUTE_S)])
     return result
 
 
-def levels(now: float, full_only: bool = False) -> list:
+def levels(now: float) -> list:
     """Give back the blocks merged into levels `[start ms, end ms, average power in W, energy in Wh, first power in W]`.
 
     Neighbouring minutes join one level while their power stays within LEVEL_TOLERANCE (10 %) of the
@@ -151,13 +162,11 @@ def levels(now: float, full_only: bool = False) -> list:
     energy of its minutes added up; its power is the average power of its minutes, weighted by their length.
     The first power is the power of the level's first minute; it stays the same for the whole level.
     Nothing is rounded: round only for showing.
-    With `full_only`, the running minute is left out, so the levels do not change within a minute.
+    Like the blocks, the levels hold finished minutes only.
     """
     result = []
     level_watts = None
     for start_ms, end_ms, block_watts, block_wh in blocks(now):
-        if full_only and end_ms - start_ms < MINUTE_S * MS_PER_S:
-            continue
         joins = (result and level_watts is not None and start_ms == result[-1][1]
                  and abs(block_watts - level_watts) <= max(LEVEL_TOLERANCE * level_watts, LEVEL_LEAST_TOLERANCE_W))
         if joins:
@@ -200,9 +209,10 @@ def note_text(now: float) -> str:
     if first is None:
         return NO_READING_NOTE
     since = time.strftime('%H:%M', time.localtime(first))
-    return (f'Measured since {since} ({(now - first) / MINUTE_S:.0f} min). Each green block is one minute: '
-            'its height is the power. Minutes with about the same power form one level; the number above it is the energy it added. '
-            'The purple line adds the areas up.')
+    return (f'Measured since {since} ({(now - first) / MINUTE_S:.0f} min). The green blocks show the finished minutes: '
+            'their height is the power. Minutes with about the same power form one level; the number above it is the energy it added. '
+            'The running minute is added to the blocks when it is finished. '
+            'The purple line adds the areas up, the running minute included.')
 
 
 def level_watts(now: float) -> float | None:
@@ -210,7 +220,7 @@ def level_watts(now: float) -> float | None:
 
     It stays the same until a new level starts.
     """
-    full_levels = levels(now, full_only=True)
+    full_levels = levels(now)
     if not full_levels:
         return None
     return full_levels[-1][4]
