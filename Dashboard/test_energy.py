@@ -23,8 +23,11 @@ def empty_energy():
 
 
 def add_seconds(first: int, last: int, sum_a1: int = SUM_A1) -> None:
-    """Add one reading per second from `first` to `last` seconds after START."""
-    for second in range(first, last):
+    """Add one reading per second from `first` to `last` seconds after START, both included.
+
+    So the readings cover exactly the time from `first` to `last`.
+    """
+    for second in range(first, last + 1):
         energy.add(START + second, SUM_A0, sum_a1)
 
 
@@ -32,9 +35,10 @@ def add_small_minutes(first: int, last: int) -> None:
     """Add one reading per second for the minutes `first` to `last`, at about 1.5 V and 0.02 A (about 0.025 W).
 
     The power wanders: the even minutes give about 0.0244 W, the odd minutes about 0.0257 W.
+    Each minute gets a reading at its first and at its last second, so it is measured completely.
     """
     for minute in range(first, last):
-        for second in range(minute * 60, minute * 60 + 60):
+        for second in range(minute * 60, minute * 60 + 61):
             energy.add(START + second, SMALL_A0, SMALL_A1[minute % 2])
 
 
@@ -46,29 +50,47 @@ def test_no_reading_gives_no_energy_and_no_points():
 def test_line_without_a_power_reading_does_not_set_the_start():
     energy.add(START, None, None)
     energy.add(START, 16369, SUM_A1)
-    assert energy.minute_means() == (None, [])
+    assert energy.minutes() == (None, [], [])
 
 
-def test_minute_means_are_the_average_of_the_readings_of_each_minute():
+def test_time_between_two_readings_counts_with_the_average_of_their_powers():
     energy.add(START, SUM_A0, 0)
-    energy.add(START + 30.0, SUM_A0, SUM_A1)
-    energy.add(START + 60.0, SUM_A0, SUM_A1)
-    first, means = energy.minute_means()
-    assert first == START
-    assert means == [approx(WATTS / 2.0), approx(WATTS)]
+    energy.add(START + 2.0, SUM_A0, SUM_A1)
+    assert energy.total_wh(START + 2.0) == approx(WATTS / 2.0 * 2.0 / 3600.0)
+    assert energy.minutes() == (START, [approx(WATTS)], [approx(2.0)])
 
 
-def test_minute_without_a_reading_is_none():
+def test_first_reading_alone_gives_no_energy():
     energy.add(START, SUM_A0, SUM_A1)
-    energy.add(START + 130.0, SUM_A0, SUM_A1)
-    _, means = energy.minute_means()
-    assert means == [approx(WATTS), None, approx(WATTS)]
+    assert energy.total_wh(START + 30.0) == 0.0
+
+
+def test_pause_longer_than_the_gap_counts_as_nothing():
+    add_seconds(0, 10)
+    add_seconds(20, 30)
+    assert energy.total_wh(START + 30.0) == approx(WATTS * 20.0 / 3600.0)
+    assert energy.minutes()[2] == [approx(20.0)]
+
+
+def test_pause_of_exactly_the_gap_still_counts():
+    energy.add(START, SUM_A0, SUM_A1)
+    energy.add(START + energy.GAP_S, SUM_A0, SUM_A1)
+    assert energy.total_wh(START + 10.0) == approx(WATTS * energy.GAP_S / 3600.0)
+
+
+def test_time_across_a_minute_border_is_shared_between_the_two_minutes():
+    energy.add(START + 0.0, SUM_A0, SUM_A1)
+    energy.add(START + 2.0, SUM_A0, SUM_A1)
+    energy.add(START + 59.0, SUM_A0, SUM_A1)
+    energy.add(START + 61.0, SUM_A0, SUM_A1)
+    assert energy.minutes()[2] == [approx(3.0), approx(1.0)]
 
 
 def test_reading_before_the_start_is_left_out():
     energy.add(START, SUM_A0, SUM_A1)
     energy.add(START - 5.0, SUM_A0, 0)
-    assert energy.minute_means() == (START, [approx(WATTS)])
+    energy.add(START + 1.0, SUM_A0, SUM_A1)
+    assert energy.total_wh(START + 1.0) == approx(WATTS / 3600.0)
 
 
 def test_minute_seconds_runs_from_0_to_60():
@@ -77,10 +99,11 @@ def test_minute_seconds_runs_from_0_to_60():
     assert energy.minute_seconds(1, START, START + 500.0) == 60.0
 
 
-def test_minute_wh_is_average_power_times_hours():
-    assert energy.minute_wh(6.0, 60.0) == approx(0.1)
-    assert energy.minute_wh(6.0, 30.0) == approx(0.05)
-    assert energy.minute_wh(None, 60.0) == 0.0
+def test_minute_watts_is_the_energy_spread_over_the_whole_minute():
+    assert energy.minute_watts(360.0, 60.0) == approx(6.0)
+    assert energy.minute_watts(180.0, 30.0) == approx(3.0)
+    assert energy.minute_watts(0.0, 60.0) == 0.0
+    assert energy.minute_watts(0.0, 0.0) is None
 
 
 def test_one_hour_of_constant_power_gives_that_many_wh():
@@ -104,6 +127,19 @@ def test_energy_stays_when_the_readings_stop():
     assert energy.total_wh(START + 3600.0) == approx(WATTS / 60.0)
 
 
+def test_energy_does_not_rise_after_the_last_reading_of_a_minute():
+    add_seconds(0, 125)
+    for later in (125.0, 126.0, 180.0, 600.0):
+        assert energy.total_wh(START + later) == approx(WATTS * 125.0 / 3600.0)
+
+
+def test_minute_that_is_only_partly_measured_has_a_lower_block_with_its_real_energy():
+    add_seconds(0, 15)
+    _, _, block_watts, block_wh = energy.blocks(START + 60)[0]
+    assert block_watts == approx(WATTS * 15.0 / 60.0)
+    assert block_wh == approx(WATTS * 15.0 / 3600.0)
+
+
 def test_curves_power_has_one_step_per_minute():
     add_seconds(0, 60)
     add_seconds(60, 120, 0)
@@ -114,8 +150,8 @@ def test_curves_power_has_one_step_per_minute():
 
 
 def test_curves_power_breaks_at_a_minute_without_a_reading():
-    energy.add(START, SUM_A0, SUM_A1)
-    energy.add(START + 130.0, SUM_A0, SUM_A1)
+    add_seconds(0, 60)
+    add_seconds(120, 180)
     power_points, _ = energy.curves(START + 180.0)
     assert [value for _, value in power_points] == [approx(7.94, abs=0.01), None,
                                                     approx(7.94, abs=0.01), approx(7.94, abs=0.01)]
@@ -226,13 +262,13 @@ def test_a_small_and_a_ten_times_larger_power_form_two_levels():
 
 
 def test_a_small_power_stays_in_its_level_within_0_02_w():
-    for second in range(60):
+    for second in range(61):
         energy.add(START + second, SMALL_A0, 21)
-    for second in range(60, 120):
+    for second in range(60, 121):
         energy.add(START + second, SMALL_A0, 30)
-    for second in range(120, 180):
+    for second in range(120, 181):
         energy.add(START + second, SMALL_A0, 50)
-    _, means = energy.minute_means()
+    means = [block_watts for _, _, block_watts, _ in energy.blocks(START + 180)]
     assert means[1] - means[0] > energy.LEVEL_TOLERANCE * means[0]
     assert means[1] - means[0] < energy.LEVEL_LEAST_TOLERANCE_W
     assert means[2] - means[0] > energy.LEVEL_LEAST_TOLERANCE_W
@@ -323,10 +359,13 @@ def test_note_text_without_a_reading():
     assert energy.note_text(START) == energy.NO_READING_NOTE
 
 
-def test_clear_forgets_the_start_and_the_minutes():
+def test_clear_forgets_the_start_the_minutes_and_the_latest_reading():
     energy.add(START, SUM_A0, SUM_A1)
+    energy.add(START + 1.0, SUM_A0, SUM_A1)
     energy.clear()
-    assert energy.minute_means() == (None, [])
+    assert energy.minutes() == (None, [], [])
+    energy.add(START + 2.0, SUM_A0, SUM_A1)
+    assert energy.total_wh(START + 2.0) == 0.0
 
 
 def test_level_watts_is_none_before_the_first_full_minute():

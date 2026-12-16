@@ -1,16 +1,18 @@
 """The energy the panel has given since the first power reading. Measured, not estimated.
 
-Energy is power added up over time. The time is cut into minutes, counted
-from the first reading:
+Energy is power added up over time:
 
-1. Every power reading (one per telemetry line) goes into its minute.
-2. The power of a minute is the average of its readings.
-3. The energy of a minute is that average times the length of the minute in
-   hours. The energies of all minutes are added up.
+1. Every telemetry line brings one power reading.
+2. The time between two readings counts with the average of the two powers:
+   energy = average power times that time. These energies are added up.
+3. A pause longer than GAP_S seconds between two readings counts as nothing,
+   so the energy does not rise while no readings arrive.
 
-The running minute counts with the time that has passed of it so far. A
-minute without a reading counts as 0 Wh. It does not matter where the light
-comes from: only the measured power is used.
+For the graphs the time is cut into minutes, counted from the first reading.
+The power of a minute is its energy divided by the length of the minute, so
+the area of its block is exactly its energy. A minute without any measured
+time has no block. It does not matter where the light comes from: only the
+measured power is used.
 The minutes are kept in memory only: they are gone when app.py stops.
 
 Neighbouring minutes with about the same power form a level. The blocks and
@@ -28,6 +30,7 @@ import power
 MINUTE_S = 60.0
 SECONDS_PER_HOUR = 3600.0
 HOUR_H = 1.0
+GAP_S = 3.0
 MS_PER_S = 1000.0
 WH_PER_KWH = 1000.0
 KWH_LINE_LEAST_WH = 1.0
@@ -42,17 +45,40 @@ NO_READING_NOTE = 'No power reading yet. The energy is added up from the first r
 NO_LEVEL_NOTE = 'One hour at the current level: shown after the first full minute.'
 
 start = None
-sums = []
-counts = []
+last = None
+last_watts = 0.0
+watt_seconds = []
+measured_seconds = []
 lock = threading.Lock()
 
 
-def add(now: float, sum_a0: int | None, sum_a1: int | None) -> None:
-    """Add the power reading for the clock time `now` (seconds) from the sums A0 and A1 to its minute.
+def spread(totals: list, seconds: list, first: float, begin: float, end: float, watts: float) -> None:
+    """Add the power `watts`, lasting from the clock time `begin` to `end`, to the minutes it lies in.
 
+    `totals` gets the energy of each minute in watt-seconds, `seconds` the measured time of each minute.
+    Both lists grow as needed. Nothing is added if `end` is not after `begin`.
+    """
+    minute = int((begin - first) // MINUTE_S)
+    while begin < end:
+        piece_end = min(end, first + (minute + 1) * MINUTE_S)
+        while len(totals) <= minute:
+            totals.append(0.0)
+            seconds.append(0.0)
+        if piece_end > begin:
+            totals[minute] += watts * (piece_end - begin)
+            seconds[minute] += piece_end - begin
+            begin = piece_end
+        minute += 1
+
+
+def add(now: float, sum_a0: int | None, sum_a1: int | None) -> None:
+    """Take the power reading for the clock time `now` (seconds) from the sums A0 and A1.
+
+    The time since the reading before it counts with the average of the two powers, unless that
+    time is longer than GAP_S (the same pause that breaks the lines of the live graphs).
     A line without a power reading is left out. The first reading sets the start.
     """
-    global start
+    global start, last, last_watts
     panel_watts = power.watts(power.volts(sum_a0), power.amps(sum_a1))
     if panel_watts is None:
         return
@@ -61,21 +87,19 @@ def add(now: float, sum_a0: int | None, sum_a1: int | None) -> None:
             start = now
         if now < start:
             return
-        minute = int((now - start) // MINUTE_S)
-        while len(sums) <= minute:
-            sums.append(0.0)
-            counts.append(0)
-        sums[minute] += panel_watts
-        counts[minute] += 1
+        if last is not None and now - last <= GAP_S:
+            spread(watt_seconds, measured_seconds, start, last, now, (last_watts + panel_watts) / 2.0)
+        last = now
+        last_watts = panel_watts
 
 
-def minute_means() -> tuple[float | None, list]:
-    """Give back the clock time of the first reading and the average power of every minute since.
+def minutes() -> tuple[float | None, list, list]:
+    """Give back the clock time of the first reading, and for every minute since: its energy in watt-seconds and its measured seconds.
 
-    A minute without a reading is None. Without any reading the start is None.
+    Without any reading the start is None.
     """
     with lock:
-        return start, [total / count if count else None for total, count in zip(sums, counts)]
+        return start, list(watt_seconds), list(measured_seconds)
 
 
 def minute_seconds(minute: int, first: float, now: float) -> float:
@@ -88,20 +112,22 @@ def finished(minute: int, first: float, now: float) -> bool:
     return minute_seconds(minute, first, now) == MINUTE_S
 
 
-def minute_wh(mean_watts: float | None, seconds: float) -> float:
-    """Give back the energy of one minute in Wh: its average power times its length in hours."""
-    if mean_watts is None:
-        return 0.0
-    return mean_watts * seconds / SECONDS_PER_HOUR
+def minute_watts(total: float, seconds: float) -> float | None:
+    """Give back the average power of a whole minute in W from its energy in watt-seconds, or None if no time of it was measured.
+
+    Time without a reading counts as 0 W, so the power times the length of the minute is the energy.
+    """
+    if seconds <= 0.0:
+        return None
+    return total / MINUTE_S
 
 
 def total_wh(now: float) -> float | None:
     """Give back the energy since the first reading in Wh, or None without a reading."""
-    first, means = minute_means()
+    first, totals, _ = minutes()
     if first is None:
         return None
-    return sum(minute_wh(mean_watts, minute_seconds(minute, first, now))
-               for minute, mean_watts in enumerate(means))
+    return sum(totals) / SECONDS_PER_HOUR
 
 
 def curves(now: float) -> tuple[list, list]:
@@ -113,20 +139,19 @@ def curves(now: float) -> tuple[list, list]:
     and one at `now`). The values are not rounded, so the energy line rises
     steadily even at a very small power.
     """
-    first, means = minute_means()
+    first, totals, seconds = minutes()
     if first is None:
         return [], []
     power_points = []
     energy_points = [[first * MS_PER_S, 0.0]]
     energy = 0.0
     end = first
-    for minute, mean_watts in enumerate(means):
+    for minute, total in enumerate(totals):
         minute_start = first + minute * MINUTE_S
-        seconds = minute_seconds(minute, first, now)
-        energy += minute_wh(mean_watts, seconds)
-        end = minute_start + seconds
+        energy += total / SECONDS_PER_HOUR
+        end = minute_start + minute_seconds(minute, first, now)
         if finished(minute, first, now):
-            power_points.append([minute_start * MS_PER_S, mean_watts])
+            power_points.append([minute_start * MS_PER_S, minute_watts(total, seconds[minute])])
         energy_points.append([end * MS_PER_S, energy])
     if power_points:
         power_points.append([power_points[-1][0] + MINUTE_S * MS_PER_S, power_points[-1][1]])
@@ -143,16 +168,17 @@ def blocks(now: float) -> list:
     The area of a block (its power times its length in hours) is the energy of that minute.
     The power and the energy are not rounded: levels() compares and adds up the exact values.
     """
-    first, means = minute_means()
+    first, totals, seconds = minutes()
     if first is None:
         return []
     result = []
-    for minute, mean_watts in enumerate(means):
+    for minute, total in enumerate(totals):
+        mean_watts = minute_watts(total, seconds[minute])
         if mean_watts is None or not finished(minute, first, now):
             continue
         minute_start = first + minute * MINUTE_S
         result.append([minute_start * MS_PER_S, (minute_start + MINUTE_S) * MS_PER_S,
-                       mean_watts, minute_wh(mean_watts, MINUTE_S)])
+                       mean_watts, total / SECONDS_PER_HOUR])
     return result
 
 
@@ -238,7 +264,7 @@ def window(now: float) -> tuple[float, float]:
 
     From the first reading to now, and at least MIN_WINDOW_S long.
     """
-    first, _ = minute_means()
+    first, _, _ = minutes()
     if first is None:
         first = now
     return first * MS_PER_S, max(now, first + MIN_WINDOW_S) * MS_PER_S
@@ -258,7 +284,7 @@ def kwh_text(energy_wh: float | None) -> str:
 
 def note_text(now: float) -> str:
     """Give back the note under the headline: since when the energy is added up, and how."""
-    first, _ = minute_means()
+    first, _, _ = minutes()
     if first is None:
         return NO_READING_NOTE
     since = time.strftime('%H:%M', time.localtime(first))
@@ -296,9 +322,11 @@ def level_hour_text(now: float) -> str:
 
 
 def clear() -> None:
-    """Forget all minutes and the start."""
-    global start
+    """Forget all minutes, the latest reading and the start."""
+    global start, last, last_watts
     with lock:
         start = None
-        sums.clear()
-        counts.clear()
+        last = None
+        last_watts = 0.0
+        watt_seconds.clear()
+        measured_seconds.clear()
