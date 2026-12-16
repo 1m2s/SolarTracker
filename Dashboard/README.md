@@ -45,13 +45,13 @@ The page loads the fonts Inter and JetBrains Mono from Google Fonts. Without int
 |---|---|
 | Header (top right) | Two badges: whether the dashboard is connected to `bridge.py` (green or red dot), and whether telemetry is arriving (`Live telemetry`, or `No telemetry · last known values` after 3 s without a `T:` line). |
 | Status | The place to look when something is wrong. One line with mode, IMU switch and start sequence, and the fault. Three more lines appear in red only when needed: what to do after a fault, the problem line while `ERR=1`, and the warning that the compass reads more than 5° away from power-on. Grey = no telemetry line for 3 s, the text is the last one known. |
-| Panel | Panel voltage `U` in volts, current `I` in amps and power `P`, calculated from `A0` and `A1`. The power has 3 significant digits: in mW below 1 W (`P = 25.1 mW`), in W from 1 W up (`P = 6.00 W`). A `?` means there is no reading (no finished sum yet, or after a fault). Grey = last known values. With nothing plugged into the USB socket, the small current and power shown are measurement noise. |
+| Panel | Panel voltage `U` in volts, current `I` and power `P`, calculated from `A0` and `A1`. The current and the power have 3 significant digits: in mA and mW below 1 A and 1 W (`I = 15.1 mA`, `P = 25.1 mW`), in A and W from there up (`I = 1.02 A`, `P = 6.00 W`). A `?` means there is no reading (no finished sum yet, or after a fault). Grey = last known values. With nothing plugged into the USB socket no current flows: the current and the power shown then are measurement noise. |
 | Compass | Panel direction, sun, compass reading now and direction at power-on. |
-| Values | Top right. Every key of the telemetry line in its own tile, in words or with its unit (`IMU=1` shows as IMU switch `on`, `A0` as the panel voltage in V). Hovering over a tile shows the raw flag and what it means, for example `IMU=1 · 1 = on, 0 = off`. Grey = old or never received. |
+| Values | Top right. Every key of the telemetry line in its own tile, in words or with its unit (`IMU=1` shows as IMU switch `on`, `A0` as the panel voltage in V, `A1` as the current in mA below 1 A). Hovering over a tile shows the raw flag and what it means, for example `IMU=1 · 1 = on, 0 = off`. Grey = old or never received. |
 | Side view | The tracker seen from the side: the panel tilted by `EL` (0° = upright, 90° = flat) and the height of the sun `SEL`, both on a scale from 0° (the horizon) to 90° (straight up). Below the horizon the sun is an empty circle at 0°. The tilt is the last target the right Nano took, not a measured angle. The view compares heights only; the compass shows whether the panel is turned towards the sun. Grey = last known values. |
 | Top view | The tracker seen from above with north up, on the same circle as the compass: the base plate as it stands on the ground (its board side faces the direction `PAN`), the panel as a bar with an arrow showing where it faces now, and the sun. The base is only drawn with the IMU switch on, because `PAN` is only measured then. The panel direction comes from `AZ`, the last target the right Nano took, not a measured angle. Grey = last known values. |
 | Graphs | Panel voltage, current and power over the last 10 minutes, one point per telemetry line. The top of each graph adjusts itself to the highest value in the 10 minutes: 10 % above it, rounded up to a clean number. It never goes below 5 V, 0.1 A and 0.5 W, so that noise is not stretched over the whole graph. A break in a line means there was no reading. The graphs start empty every time `app.py` starts. |
-| Energy | The energy the panel has given since the first power reading, with 3 significant digits: in mWh below 1 Wh (`E = 3.34 mWh`), in Wh from 1 Wh up (`E = 1.72 Wh`, with the same energy in kWh on the line below). Measured: the power is averaged over each minute and the minutes are added up, so it works with any light source. Nothing is rounded before it is shown, so a very small power still adds up. Two graphs on the same time axis. Top: the power of the finished minutes as green blocks, in mW while the highest minute is below 1 W, else in W. Neighbouring minutes form one level (one block) while their power stays within 10 % of the level's first minute, or within 0.02 W of it if that is more; the number above a block is the energy it added. A block narrower than 10 % of the time axis gets no number, so the numbers do not lie on top of each other when the graph covers a long time. The blocks change once per minute: the running minute is added to them when it is finished. Bottom: the energy so far, the block areas added up plus the running minute (purple line, moves live), in mWh below 1 Wh, else in Wh. Hovering over a graph shows the value as text, for the power with the energy of its block, for example `25.4 mW · block +3.34 mWh`. A minute without a reading counts as 0 Wh and ends a level. `E = ? Wh` means there was no power reading yet. With nothing plugged into the USB socket the noise is added up too, so the energy rises a little. The count starts again every time `app.py` starts. Under the headline one theoretical line: the energy one hour would give at the power of the current level (the power of its first full minute, so it changes only when a new level starts). Not measured. |
+| Energy | The energy the panel has given since the first power reading, with 3 significant digits: in mWh below 1 Wh (`E = 3.34 mWh`), in Wh from 1 Wh up (`E = 1.72 Wh`, with the same energy in kWh on the line below). Measured: the time between two readings counts with the average of their two powers, and these energies are added up, so it works with any light source. A pause longer than 3 s between two readings counts as nothing: while no readings arrive (USB unplugged, bridge stopped, after a fault) the energy does not rise. Nothing is rounded before it is shown, so a very small power still adds up. Two graphs on the same time axis. Top: the power of the finished minutes as green blocks, in mW while the highest minute is below 1 W, else in W. The height of a minute is its energy divided by the length of the minute, so the area of a block is exactly its energy; a minute that was only partly measured is lower. Neighbouring minutes form one level (one block) while their power stays within 10 % of the level's first minute, or within 0.02 W of it if that is more; the number above a block is the energy it added. The blocks with the most energy get their numbers first; a block only stays without a number if its number would lie on one that is already there, so a short block between two long ones keeps its number. The blocks change once per minute: the running minute is added to them when it is finished. Bottom: the energy so far, the block areas added up plus the running minute (purple line, moves live), in mWh below 1 Wh, else in Wh. Hovering over a graph shows the value as text, for the power with the energy of its block, for example `25.4 mW · block +3.34 mWh`. A minute without any measured time has no block and ends a level. `E = ? Wh` means there was no power reading yet. With nothing plugged into the USB socket the noise is added up too, so the energy rises a little. The count starts again every time `app.py` starts. |
 | Messages | Every line from the Nano except the `T:` lines. The reason for a problem line is here. |
 
 ## Files
@@ -68,9 +68,9 @@ The page loads the fonts Inter and JetBrains Mono from Google Fonts. Without int
 | `topview.py` | Draws the top view (base plate, panel and sun with north up) as an SVG picture. |
 | `status.py` | Turns the codes `MODE`, `IMU`, `ST`, `FLT` and `ERR` into words for the Status block: the status line, what to do after a fault, the problem line and the moved-warning. |
 | `readable.py` | Turns every key of the telemetry line into a title, a value in words or with its unit, and a hint with the raw flag, for the Values tiles. |
-| `power.py` | Turns the sums `A0` and `A1` into volts, amps and watts for the Panel block. Also writes a power or an energy as text with 3 significant digits (`amount_text`: mW and mWh below 1 W and 1 Wh). |
+| `power.py` | Turns the sums `A0` and `A1` into volts, amps and watts for the Panel block. Also writes a current, a power or an energy as text with 3 significant digits (`amount_text`: mA, mW and mWh below 1 A, 1 W and 1 Wh). |
 | `history.py` | Keeps the last 10 minutes of volts, amps and watts for the graphs, one point per telemetry line. In memory only. Also works out the top of each graph's value axis (`clean_top`). |
-| `energy.py` | Adds up the measured power over time: the average power of every minute since the first reading, the energy in Wh, and the texts and graph points for the Energy block. In memory only. |
+| `energy.py` | Adds up the measured power over time: the energy between every two readings, the energy and the average power of every minute since the first reading, and the texts and graph points for the Energy block. In memory only. |
 | `test_*.py` | Tests for the file of the same name. |
 
 ## Tests
@@ -81,7 +81,7 @@ Inside `Dashboard/`, with the environment active:
 pytest
 ```
 
-The last line should say that all tests passed, for example `169 passed`.
+The last line should say that all tests passed, for example `168 passed`.
 
 ## Telemetry line
 
@@ -126,25 +126,25 @@ Panel voltage, current and power (`power.py`), with $U_{\text{ref}} = 4.35\ \tex
 
 $$U = \frac{\text{A0}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{10\ \text{k}\Omega + 2.2\ \text{k}\Omega}{2.2\ \text{k}\Omega} \qquad I = \frac{\text{A1}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{1}{\tfrac{1}{3}\ \Omega} \qquad P = U \cdot I$$
 
-With nothing plugged into the USB socket no current flows. Pin A1 still reads a little then: a current up to about 0.05 A, and the power that goes with it, is measurement noise.
+With nothing plugged into the USB socket no current flows. Pin A1 still reads a little then: the current and the power shown then are measurement noise.
 
-Energy since the first power reading (`energy.py`), with $\bar{P}_k$ the average of the power readings in minute $k$ and $\Delta t_k$ the length of that minute in hours ($\tfrac{1}{60}$ h, less for the running minute):
+$U_{\text{ref}}$ is in both $U$ and $I$, so an error in it counts twice in the power and in the energy: with 5.0 V instead of 4.35 V they were $\left(\tfrac{5.0}{4.35}\right)^2 \approx 1.32$ times too high. The voltage at the 5V pin depends on how the tracker is supplied (power bank, USB cable), so measure it once in the setup that is really used and set `REFERENCE_V` in `power.py` to it.
 
-$$E = \int P \, dt \approx \sum_k \bar{P}_k \cdot \Delta t_k \quad [\text{Wh}]$$
+Energy since the first power reading (`energy.py`), with $P_{i-1}$ and $P_i$ two readings that follow each other and $\Delta t_i$ the time between them in hours. A pause longer than 3 s counts as nothing:
 
-Example: 6 W for one minute gives $6\ \text{W} \cdot \tfrac{1}{60}\ \text{h} = 0.1\ \text{Wh}$, shown as `100 mWh`. In room light, 0.025 W for one minute gives $0.025\ \text{W} \cdot \tfrac{1}{60}\ \text{h} \approx 0.417\ \text{mWh}$.
+$$E = \int P \, dt \approx \sum_i \frac{P_{i-1} + P_i}{2} \cdot \Delta t_i \quad [\text{Wh}], \qquad \Delta t_i \le 3\ \text{s}$$
+
+Power of minute $k$ in the green blocks, with $E_k$ the energy that fell into that minute:
+
+$$\bar{P}_k = \frac{E_k}{\tfrac{1}{60}\ \text{h}}$$
+
+Example: 6 W for one minute gives $6\ \text{W} \cdot \tfrac{1}{60}\ \text{h} = 0.1\ \text{Wh}$, shown as `100 mWh`. In room light, 0.025 W for one minute gives $0.025\ \text{W} \cdot \tfrac{1}{60}\ \text{h} \approx 0.417\ \text{mWh}$. If the readings stop after 15 s of a minute at 6 W, that minute has $6\ \text{W} \cdot 15\ \text{s} = 25\ \text{mWh}$ and its block is 1.5 W high.
 
 Minute $k$ joins the current level, whose first minute has the power $\bar{P}_{\text{first}}$, when
 
 $$|\bar{P}_k - \bar{P}_{\text{first}}| \le \max(0.1 \cdot \bar{P}_{\text{first}},\ 0.02\ \text{W})$$
 
 Example: at 0.025 W a level allows 0.02 W either way, so the noise of a few mW stays in one level; at 6 W it allows 0.6 W.
-
-Theoretical energy of one hour, from the power of the current level:
-
-$$E_{1\,\text{h}} \approx \bar{P}_{\text{current level}} \cdot 1\ \text{h}$$
-
-Example: 2 W gives 2 Wh = 0.002 kWh. 0.025 W gives 25.0 mWh.
 
 ### Planned keys (right Nano, later)
 
