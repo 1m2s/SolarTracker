@@ -365,15 +365,6 @@ def test_kwh_text():
     assert energy.kwh_text(None) == ''
 
 
-def test_note_text_says_since_when_and_how_long():
-    energy.add(START, SUM_A0, SUM_A1)
-    assert energy.note_text(START + 720.0).startswith('Measured since 14:26 (12 min).')
-
-
-def test_note_text_without_a_reading():
-    assert energy.note_text(START) == energy.NO_READING_NOTE
-
-
 def test_clear_forgets_the_start_the_minutes_and_the_latest_reading():
     energy.add(START, SUM_A0, SUM_A1)
     energy.add(START + 1.0, SUM_A0, SUM_A1)
@@ -381,50 +372,3 @@ def test_clear_forgets_the_start_the_minutes_and_the_latest_reading():
     assert energy.minutes() == (None, [], [])
     energy.add(START + 2.0, SUM_A0, SUM_A1)
     assert energy.total_wh(START + 2.0) == 0.0
-
-
-def test_level_watts_is_none_before_the_first_full_minute():
-    add_seconds(0, 30)
-    assert energy.level_watts(START + 30) is None
-
-
-def test_level_watts_does_not_change_within_a_minute():
-    add_seconds(0, 60)
-    first = energy.level_watts(START + 60)
-    add_seconds(60, 90, SUM_A1 // 2)
-    assert energy.level_watts(START + 90) == first
-    assert first == approx(WATTS, abs=0.01)
-
-
-def test_level_watts_stays_the_same_while_the_level_goes_on():
-    add_seconds(0, 60)
-    first = energy.level_watts(START + 60)
-    add_seconds(60, 180, SUM_A1 + 40)
-    assert energy.level_watts(START + 180) == first
-
-
-def test_level_watts_follows_a_new_level_after_its_first_full_minute():
-    add_seconds(0, 60)
-    add_seconds(60, 120, SUM_A1 // 2)
-    assert energy.level_watts(START + 120) < WATTS * 0.9
-
-
-def test_hour_wh_is_the_power_times_one_hour():
-    assert energy.hour_wh(2.0) == approx(2.0)
-    assert energy.hour_wh(None) is None
-
-
-def test_level_hour_text():
-    add_seconds(0, 60)
-    text = energy.level_hour_text(START + 60)
-    assert text.startswith(f'At the current level ({WATTS:.2f} W), one hour would give about')
-    assert text.endswith(f'{WATTS:.2f} Wh.')
-
-
-def test_level_hour_text_of_a_small_power():
-    add_small_minutes(0, 1)
-    assert energy.level_hour_text(START + 60) == 'At the current level (24.4 mW), one hour would give about 24.4 mWh.'
-
-
-def test_level_hour_text_before_the_first_full_minute():
-    assert energy.level_hour_text(START) == energy.NO_LEVEL_NOTE

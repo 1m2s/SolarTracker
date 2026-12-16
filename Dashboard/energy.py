@@ -17,19 +17,15 @@ The minutes are kept in memory only: they are gone when app.py stops.
 
 Neighbouring minutes with about the same power form a level. The blocks and
 the levels show finished minutes only, so they change once per minute: the
-running minute is added to them when it is finished. There is also one
-theoretical line: the energy one hour would give at the power of the current
-level. That one is not measured.
+running minute is added to them when it is finished.
 """
 
 import threading
-import time
 
 import power
 
 MINUTE_S = 60.0
 SECONDS_PER_HOUR = 3600.0
-HOUR_H = 1.0
 GAP_S = 3.0
 MS_PER_S = 1000.0
 WH_PER_KWH = 1000.0
@@ -40,9 +36,6 @@ LEVEL_LEAST_TOLERANCE_W = 0.02
 GRAPH_MILLI_BELOW = 1.0
 GRAPH_DECIMALS = 6
 LABEL_WIDTH_SHARE = 0.09
-
-NO_READING_NOTE = 'No power reading yet. The energy is added up from the first reading on.'
-NO_LEVEL_NOTE = 'One hour at the current level: shown after the first full minute.'
 
 start = None
 last = None
@@ -288,45 +281,6 @@ def kwh_text(energy_wh: float | None) -> str:
     if energy_wh is None or energy_wh < KWH_LINE_LEAST_WH:
         return ''
     return f'= {energy_wh / WH_PER_KWH:.5f} kWh'
-
-
-def note_text(now: float) -> str:
-    """Give back the note under the headline: since when the energy is added up, and how."""
-    first, _, _ = minutes()
-    if first is None:
-        return NO_READING_NOTE
-    since = time.strftime('%H:%M', time.localtime(first))
-    return (f'Measured since {since} ({(now - first) / MINUTE_S:.0f} min). The green blocks show the finished minutes: '
-            'their height is the power. Minutes with about the same power form one level; the number above it is the energy it added. '
-            'The running minute is added to the blocks when it is finished. '
-            'The purple line adds the areas up, the running minute included.')
-
-
-def level_watts(now: float) -> float | None:
-    """Give back the power of the current level's first full minute in W, or None before the first full minute.
-
-    It stays the same until a new level starts.
-    """
-    full_levels = levels(now)
-    if not full_levels:
-        return None
-    return full_levels[-1][4]
-
-
-def hour_wh(mean_watts: float | None) -> float | None:
-    """Give back the energy of one hour in Wh if the power stayed at `mean_watts`, or None."""
-    if mean_watts is None:
-        return None
-    return mean_watts * HOUR_H
-
-
-def level_hour_text(now: float) -> str:
-    """Give back the one theoretical line: the energy one hour would give at the power of the current level."""
-    watts = level_watts(now)
-    if watts is None:
-        return NO_LEVEL_NOTE
-    return (f'At the current level ({power.amount_text(watts, "W")}), '
-            f'one hour would give about {power.amount_text(hour_wh(watts), "Wh")}.')
 
 
 def clear() -> None:

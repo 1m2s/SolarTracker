@@ -246,8 +246,6 @@ def index() -> None:
                 with ui.column().classes('gap-1 shrink-0 w-72'):
                     energy_label = ui.label().classes(PANEL_STYLE)
                     energy_kwh = ui.label().classes('text-sm text-slate-600')
-                    energy_hour = ui.label().classes('text-sm text-slate-700')
-                    energy_note = ui.label().classes(NOTE_STYLE)
                 with ui.column().classes('grow min-w-0 gap-0'):
                     power_chart = power_blocks_graph()
                     energy_chart = energy_line_graph()
@@ -352,8 +350,6 @@ def index() -> None:
 
         energy_label.text = energy.energy_text(energy_wh)
         energy_kwh.text = energy.kwh_text(energy_wh)
-        energy_hour.text = energy.level_hour_text(now)
-        energy_note.text = energy.note_text(now)
         power_chart.options['series'][0]['markArea']['data'] = [
             [{'xAxis': start_ms, 'yAxis': 0, 'name': label},
              {'xAxis': end_ms, 'yAxis': block_watts * watts_factor}]
