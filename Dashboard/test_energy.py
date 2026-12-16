@@ -188,6 +188,32 @@ def test_a_power_change_starts_a_new_level():
     assert levels[1][2] < levels[0][2]
 
 
+def test_a_small_and_a_ten_times_larger_power_form_two_levels():
+    for second in range(180):
+        energy.add(START + second, SMALL_A0, 21)
+    for second in range(180, 360):
+        energy.add(START + second, SMALL_A0, 163)
+    levels = energy.levels(START + 360)
+    assert len(levels) == 2
+    assert levels[0][3] == approx(0.00125, abs=0.0001)
+    assert levels[1][3] == approx(0.010, abs=0.0005)
+
+
+def test_a_small_power_stays_in_its_level_within_0_02_w():
+    for second in range(60):
+        energy.add(START + second, SMALL_A0, 21)
+    for second in range(60, 120):
+        energy.add(START + second, SMALL_A0, 30)
+    for second in range(120, 180):
+        energy.add(START + second, SMALL_A0, 50)
+    _, means = energy.minute_means()
+    assert means[1] - means[0] > energy.LEVEL_TOLERANCE * means[0]
+    assert means[1] - means[0] < energy.LEVEL_LEAST_TOLERANCE_W
+    assert means[2] - means[0] > energy.LEVEL_LEAST_TOLERANCE_W
+    assert len(energy.levels(START + 180)) == 2
+    assert energy.levels(START + 180)[0][1] == (START + 120) * 1000
+
+
 def test_a_minute_without_a_reading_ends_the_level():
     add_seconds(0, 60)
     add_seconds(120, 180)

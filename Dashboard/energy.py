@@ -30,7 +30,7 @@ MS_PER_S = 1000.0
 WH_PER_KWH = 1000.0
 MIN_WINDOW_S = 600.0
 LEVEL_TOLERANCE = 0.1
-MIN_LEVEL_W = 0.01
+LEVEL_LEAST_TOLERANCE_W = 0.02
 
 NO_READING_NOTE = 'No power reading yet. The energy is added up from the first reading on.'
 NO_LEVEL_NOTE = 'One hour at the current level: shown after the first full minute.'
@@ -144,8 +144,9 @@ def blocks(now: float) -> list:
 def levels(now: float, full_only: bool = False) -> list:
     """Give back the blocks merged into levels `[start ms, end ms, average power in W, energy in Wh, first power in W]`.
 
-    Neighbouring minutes join one level while their power stays within LEVEL_TOLERANCE of the
-    level's first minute. A minute without a reading ends the level. The energy of a level is the
+    Neighbouring minutes join one level while their power stays within LEVEL_TOLERANCE (10 %) of the
+    level's first minute, or within LEVEL_LEAST_TOLERANCE_W (0.02 W) of it, whichever is larger, so that
+    a small power is not split into many levels by noise. A minute without a reading ends the level. The energy of a level is the
     energy of its minutes added up; its power is the average power of its minutes, weighted by their length.
     The first power is the power of the level's first minute; it stays the same for the whole level.
     Nothing is rounded: round only for showing.
@@ -157,7 +158,7 @@ def levels(now: float, full_only: bool = False) -> list:
         if full_only and end_ms - start_ms < MINUTE_S * MS_PER_S:
             continue
         joins = (result and level_watts is not None and start_ms == result[-1][1]
-                 and abs(block_watts - level_watts) <= LEVEL_TOLERANCE * max(level_watts, MIN_LEVEL_W))
+                 and abs(block_watts - level_watts) <= max(LEVEL_TOLERANCE * level_watts, LEVEL_LEAST_TOLERANCE_W))
         if joins:
             level = result[-1]
             level[2] = (level[2] * (level[1] - level[0]) + block_watts * (end_ms - start_ms)) / (end_ms - level[0])
