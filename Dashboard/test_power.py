@@ -6,37 +6,41 @@ import power
 
 
 def test_volts_of_the_daylight_readings():
-    assert power.volts(5705) == approx(9.66, abs=0.01)
-    assert power.volts(7880) == approx(13.35, abs=0.01)
+    assert power.volts(5705) == approx(8.41, abs=0.01)
+    assert power.volts(7880) == approx(11.61, abs=0.01)
 
 
 def test_volts_of_the_room_light_reading():
-    assert power.volts(2629) == approx(4.45, abs=0.01)
+    assert power.volts(2629) == approx(3.87, abs=0.01)
 
 
-def test_volts_of_the_sticker_values():
-    assert power.volts(6672) == approx(11.3, abs=0.01)
-    assert power.volts(5424) == approx(9.19, abs=0.01)
+def test_volts_of_two_more_readings():
+    assert power.volts(6672) == approx(9.83, abs=0.01)
+    assert power.volts(5424) == approx(7.99, abs=0.01)
+
+
+def test_volts_match_the_multimeter_check():
+    assert power.volts(13813) == approx(20.4, abs=0.1)
 
 
 def test_volts_at_both_ends_of_the_range():
     assert power.volts(0) == 0.0
-    assert power.volts(16368) == approx(5.0 * 12.2 / 2.2)
+    assert power.volts(16368) == approx(power.REFERENCE_V * 12.2 / 2.2)
 
 
-def test_amps_of_the_sticker_values():
-    assert power.amps(1280) == approx(1.173, abs=0.001)
-    assert power.amps(1184) == approx(1.085, abs=0.001)
+def test_amps_of_two_high_readings():
+    assert power.amps(1280) == approx(1.021, abs=0.001)
+    assert power.amps(1184) == approx(0.944, abs=0.001)
 
 
 def test_amps_of_the_noise_with_an_empty_socket():
-    assert power.amps(19) == approx(0.017, abs=0.001)
-    assert power.amps(48) == approx(0.044, abs=0.001)
+    assert power.amps(19) == approx(0.015, abs=0.001)
+    assert power.amps(48) == approx(0.038, abs=0.001)
 
 
 def test_amps_at_both_ends_of_the_range():
     assert power.amps(0) == 0.0
-    assert power.amps(16368) == approx(15.0)
+    assert power.amps(16368) == approx(power.REFERENCE_V * 3.0)
 
 
 def test_no_sum_gives_no_value():

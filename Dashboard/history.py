@@ -4,8 +4,12 @@ Every telemetry line adds one point. Points older than WINDOW_S are dropped.
 A point without a reading, and a pause longer than GAP_S between two points,
 break the line in the graph, so it is not drawn across a time without data.
 The points are kept in memory only: they are gone when app.py stops.
+
+clean_top gives the top of a graph's value axis: a little above the highest
+point, rounded up to a clean number, and never below a lowest top.
 """
 
+import math
 import threading
 from collections import deque
 
@@ -17,6 +21,8 @@ MS_PER_S = 1000.0
 VOLT_DECIMALS = 2
 AMP_DECIMALS = 3
 WATT_DECIMALS = 2
+TOP_ROOM = 1.1
+CLEAN_STEPS = (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0)
 
 points = deque()
 lock = threading.Lock()
@@ -61,6 +67,33 @@ def series(now: float) -> tuple[list, list, list]:
 def window(now: float) -> tuple[float, float]:
     """Give back the start and the end of the graphs' time axis, in milliseconds."""
     return (now - WINDOW_S) * MS_PER_S, now * MS_PER_S
+
+
+def highest(graph_points: list) -> float | None:
+    """Give back the highest value of one list from series(), or None if it has no value."""
+    values = [value for _, value in graph_points if value is not None]
+    return max(values) if values else None
+
+
+def clean_top(highest_value: float | None, lowest_top: float) -> float:
+    """Give back the top of a graph's value axis for the highest value in the graph.
+
+    The top leaves TOP_ROOM above the highest value and is rounded up to the
+    next number of CLEAN_STEPS (times 0.01, 0.1, 1, 10, ...), so the axis only
+    moves when the highest value crosses one of these steps. It is never below
+    `lowest_top`, so that noise is not stretched over the whole graph.
+    """
+    if highest_value is None:
+        return lowest_top
+    wanted = highest_value * TOP_ROOM
+    if wanted <= lowest_top:
+        return lowest_top
+    power_of_ten = 10.0 ** math.floor(math.log10(wanted))
+    top = CLEAN_STEPS[-1] * power_of_ten
+    for step in reversed(CLEAN_STEPS):
+        if step * power_of_ten >= wanted:
+            top = step * power_of_ten
+    return float(f'{top:.3g}')
 
 
 def clear() -> None:
