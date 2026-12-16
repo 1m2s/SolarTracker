@@ -6,8 +6,8 @@ amps and watts, following the circuit in Schaltplan_V1.pdf: A0 sits behind a
 voltage divider (10 kOhm over 2.2 kOhm) across the panel, A1 sits above the
 three 1 Ohm measuring resistors in parallel (1/3 Ohm).
 
-Powers and energies are shown with amount_text: below 1 W in mW and below
-1 Wh in mWh, always with 3 significant digits.
+Currents, powers and energies are shown with amount_text: below 1 A in mA,
+below 1 W in mW and below 1 Wh in mWh, always with 3 significant digits.
 """
 
 import math
@@ -69,9 +69,9 @@ def value_text(symbol: str, value: float | None, decimals: int, unit: str) -> st
 
 
 def amount_text(value: float, unit: str) -> str:
-    """Give back a power or an energy with 3 significant digits, for example `25.4 mW` or `1.25 Wh`.
+    """Give back a current, a power or an energy with 3 significant digits, for example `15.1 mA`, `25.4 mW` or `1.25 Wh`.
 
-    Below 1 the value is shown in milli-units (mW, mWh), from 1 up in the unit itself (W, Wh).
+    Below 1 the value is shown in milli-units (mA, mW, mWh), from 1 up in the unit itself (A, W, Wh).
     Never in exponent notation. Exactly 0 is `0 mW`. A value that would round to 1000 milli-units
     is shown as `1.00 W`.
     """
@@ -88,7 +88,7 @@ def amount_text(value: float, unit: str) -> str:
 
 
 def symbol_text(symbol: str, value: float | None, unit: str) -> str:
-    """Give back a power or an energy with its symbol, for example `P = 25.4 mW`. None is shown as a question mark."""
+    """Give back a current, a power or an energy with its symbol, for example `P = 25.4 mW`. None is shown as a question mark."""
     if value is None:
         return f'{symbol} = {UNKNOWN} {unit}'
     return f'{symbol} = {amount_text(value, unit)}'

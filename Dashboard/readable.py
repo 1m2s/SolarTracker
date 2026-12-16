@@ -93,7 +93,7 @@ def value_text(key: str, value) -> str:
         return UNKNOWN if volts is None else f'{volts:.1f} V'
     if key == 'A1':
         amps = power.amps(value)
-        return UNKNOWN if amps is None else f'{amps:.2f} A'
+        return UNKNOWN if amps is None else power.amount_text(amps, 'A')
     return str(value)
 
 

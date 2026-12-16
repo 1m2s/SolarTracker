@@ -307,7 +307,7 @@ def index() -> None:
         panel_amps = power.amps(read('A1'))
         panel_style = PANEL_STYLE if live else f'{PANEL_STYLE} {OLD_TEXT_STYLE}'
         volts_label.text = power.value_text('U', panel_volts, 1, 'V')
-        amps_label.text = power.value_text('I', panel_amps, 2, 'A')
+        amps_label.text = power.symbol_text('I', panel_amps, 'A')
         watts_label.text = power.symbol_text('P', power.watts(panel_volts, panel_amps), 'W')
         volts_label.classes(replace=panel_style)
         amps_label.classes(replace=panel_style)

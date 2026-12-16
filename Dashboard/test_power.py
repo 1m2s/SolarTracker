@@ -101,6 +101,15 @@ def test_amount_text_that_would_round_to_1000_milli_units_is_in_the_unit():
     assert power.amount_text(0.9994, 'W') == '999 mW'
 
 
+def test_amount_text_of_a_current_is_in_ma_below_1_a():
+    assert power.amount_text(0.0151, 'A') == '15.1 mA'
+    assert power.amount_text(0.004, 'A') == '4.00 mA'
+    assert power.amount_text(1.021, 'A') == '1.02 A'
+    assert power.amount_text(0.0, 'A') == '0 mA'
+    assert power.symbol_text('I', 0.0664, 'A') == 'I = 66.4 mA'
+    assert power.symbol_text('I', None, 'A') == 'I = ? A'
+
+
 def test_symbol_text():
     assert power.symbol_text('P', 0.0254, 'W') == 'P = 25.4 mW'
     assert power.symbol_text('P', 3.4, 'W') == 'P = 3.40 W'
