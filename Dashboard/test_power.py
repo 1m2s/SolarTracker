@@ -74,3 +74,34 @@ def test_value_text_shows_the_unit_and_the_decimals():
 
 def test_value_text_of_an_unknown_value():
     assert power.value_text('U', None, 1, 'V') == 'U = ? V'
+
+def test_amount_text_below_1_is_in_milli_units():
+    assert power.amount_text(0.000417, 'Wh') == '0.417 mWh'
+    assert power.amount_text(0.0254, 'W') == '25.4 mW'
+    assert power.amount_text(0.2, 'W') == '200 mW'
+    assert power.amount_text(0.0027, 'Wh') == '2.70 mWh'
+
+
+def test_amount_text_from_1_up_is_in_the_unit():
+    assert power.amount_text(1.25, 'Wh') == '1.25 Wh'
+    assert power.amount_text(12.5, 'W') == '12.5 W'
+    assert power.amount_text(3.4, 'W') == '3.40 W'
+    assert power.amount_text(1234.5, 'Wh') == '1230 Wh'
+
+
+def test_amount_text_of_0_and_of_a_tiny_value():
+    assert power.amount_text(0.0, 'W') == '0 mW'
+    assert power.amount_text(0.0, 'Wh') == '0 mWh'
+    assert power.amount_text(0.0000001, 'Wh') == '0.000100 mWh'
+
+
+def test_amount_text_that_would_round_to_1000_milli_units_is_in_the_unit():
+    assert power.amount_text(0.9996, 'W') == '1.00 W'
+    assert power.amount_text(0.9999, 'Wh') == '1.00 Wh'
+    assert power.amount_text(0.9994, 'W') == '999 mW'
+
+
+def test_symbol_text():
+    assert power.symbol_text('P', 0.0254, 'W') == 'P = 25.4 mW'
+    assert power.symbol_text('P', 3.4, 'W') == 'P = 3.40 W'
+    assert power.symbol_text('P', None, 'W') == 'P = ? W'

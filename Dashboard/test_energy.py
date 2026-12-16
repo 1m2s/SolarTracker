@@ -228,12 +228,16 @@ def test_window_is_at_least_ten_minutes_from_the_first_reading():
 
 
 def test_energy_text():
-    assert energy.energy_text(0.417) == 'E = 0.42 Wh'
+    assert energy.energy_text(0.0027) == 'E = 2.70 mWh'
+    assert energy.energy_text(0.417) == 'E = 417 mWh'
+    assert energy.energy_text(1.25) == 'E = 1.25 Wh'
     assert energy.energy_text(None) == 'E = ? Wh'
 
 
 def test_kwh_text():
-    assert energy.kwh_text(0.417) == '= 0.00042 kWh'
+    assert energy.kwh_text(0.0027) == ''
+    assert energy.kwh_text(0.999) == ''
+    assert energy.kwh_text(1.25) == '= 0.00125 kWh'
     assert energy.kwh_text(None) == ''
 
 
@@ -288,6 +292,11 @@ def test_level_hour_text():
     text = energy.level_hour_text(START + 60)
     assert text.startswith(f'At the current level ({WATTS:.2f} W), one hour would give about')
     assert text.endswith(f'{WATTS:.2f} Wh.')
+
+
+def test_level_hour_text_of_a_small_power():
+    add_small_minutes(0, 1)
+    assert energy.level_hour_text(START + 60) == 'At the current level (24.4 mW), one hour would give about 24.4 mWh.'
 
 
 def test_level_hour_text_before_the_first_full_minute():

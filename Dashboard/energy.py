@@ -28,6 +28,7 @@ SECONDS_PER_HOUR = 3600.0
 HOUR_H = 1.0
 MS_PER_S = 1000.0
 WH_PER_KWH = 1000.0
+KWH_LINE_LEAST_WH = 1.0
 MIN_WINDOW_S = 600.0
 LEVEL_TOLERANCE = 0.1
 LEVEL_LEAST_TOLERANCE_W = 0.02
@@ -182,15 +183,13 @@ def window(now: float) -> tuple[float, float]:
 
 
 def energy_text(energy_wh: float | None) -> str:
-    """Give back the headline, for example `E = 0.42 Wh`. None is shown as a question mark."""
-    if energy_wh is None:
-        return 'E = ? Wh'
-    return f'E = {energy_wh:.2f} Wh'
+    """Give back the headline, for example `E = 2.70 mWh` or `E = 1.25 Wh`. None is shown as a question mark."""
+    return power.symbol_text('E', energy_wh, 'Wh')
 
 
 def kwh_text(energy_wh: float | None) -> str:
-    """Give back the same energy in kWh as a short line, or an empty text without a reading."""
-    if energy_wh is None:
+    """Give back the same energy in kWh as a short line, or an empty text without a reading or below 1 Wh."""
+    if energy_wh is None or energy_wh < KWH_LINE_LEAST_WH:
         return ''
     return f'= {energy_wh / WH_PER_KWH:.5f} kWh'
 
@@ -229,7 +228,8 @@ def level_hour_text(now: float) -> str:
     watts = level_watts(now)
     if watts is None:
         return NO_LEVEL_NOTE
-    return f'At the current level ({watts:.2f} W), one hour would give about {hour_wh(watts):.2f} Wh.'
+    return (f'At the current level ({power.amount_text(watts, "W")}), '
+            f'one hour would give about {power.amount_text(hour_wh(watts), "Wh")}.')
 
 
 def clear() -> None:
