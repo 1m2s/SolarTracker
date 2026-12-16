@@ -34,6 +34,8 @@ KWH_LINE_LEAST_WH = 1.0
 MIN_WINDOW_S = 600.0
 LEVEL_TOLERANCE = 0.1
 LEVEL_LEAST_TOLERANCE_W = 0.02
+GRAPH_MILLI_BELOW = 1.0
+GRAPH_DECIMALS = 6
 
 NO_READING_NOTE = 'No power reading yet. The energy is added up from the first reading on.'
 NO_LEVEL_NOTE = 'One hour at the current level: shown after the first full minute.'
@@ -178,6 +180,30 @@ def levels(now: float) -> list:
             level_watts = block_watts
             result.append([start_ms, end_ms, block_watts, block_wh, block_watts])
     return result
+
+
+def graph_unit(highest: float | None, unit: str) -> tuple[float, str]:
+    """Give back the factor and the unit of a whole graph, from its highest value in `unit` (W or Wh).
+
+    Below GRAPH_MILLI_BELOW (1 W or 1 Wh) the graph is in milli-units: factor 1000 and mW or mWh.
+    From 1 up it is in `unit` itself: factor 1. Without a value the graph is in milli-units.
+    """
+    if highest is None or highest < GRAPH_MILLI_BELOW:
+        return power.MILLI, power.MILLI_PREFIX + unit
+    return 1.0, unit
+
+
+def graph_points(points: list, factor: float, unit: str) -> list:
+    """Give back points `[milliseconds, value]` in W or Wh as graph points `[milliseconds, shown value, tooltip text]`.
+
+    The shown value is the value times `factor` (see graph_unit), rounded to GRAPH_DECIMALS decimals:
+    far finer than one thousandth of the shown unit, so the rounding never makes steps in a line.
+    The tooltip text follows power.amount_text, for example `25.4 mW`. A point without a value stays
+    empty: None and an empty text.
+    """
+    return [[milliseconds, None, ''] if value is None
+            else [milliseconds, round(value * factor, GRAPH_DECIMALS), power.amount_text(value, unit)]
+            for milliseconds, value in points]
 
 
 def window(now: float) -> tuple[float, float]:

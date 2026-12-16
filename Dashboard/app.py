@@ -100,6 +100,9 @@ ENERGY_HALF_STYLE = 'w-full h-44'
 SMALL_TITLE = {'fontSize': 12, 'fontWeight': 600, 'color': '#334155'}
 BLOCK_STYLE = {'color': WATTS_COLOUR, 'opacity': 0.12, 'borderColor': '#ffffff', 'borderWidth': 1}
 ENERGY_S = 2.0
+POWER_BLOCKS_TITLE = 'Power in {unit} (one block per level)'
+ENERGY_LINE_TITLE = 'Energy in {unit} (the block areas added up)'
+TOOLTIP_TEXT = "params => params[0].axisValueLabel + '<br>' + params[0].marker + params[0].data[2]"
 
 AXIS_STYLE = {'axisLabel': {'color': AXIS_GREY, 'hideOverlap': True},
               'axisLine': {'lineStyle': {'color': GRID_GREY}},
@@ -123,18 +126,21 @@ def graph(title: str, top: float, colour: str) -> ui.echart:
 
 
 def power_blocks_graph() -> ui.echart:
-    """Add the power graph of the Energy block: one green block per minute at its average power."""
+    """Add the power graph of the Energy block: one green block per level at its average power.
+
+    draw_energy sets the unit (mW or W) in the title. The tooltip shows the text that comes with each point.
+    """
     return ui.echart({
         'animation': False,
         'color': [WATTS_COLOUR],
         'textStyle': {'fontFamily': FONT},
-        'title': {'text': 'Power in W (one block per level)', 'left': 0, 'textStyle': SMALL_TITLE},
+        'title': {'text': POWER_BLOCKS_TITLE.format(unit='mW'), 'left': 0, 'textStyle': SMALL_TITLE},
         'grid': {'left': 50, 'right': 20, 'top': 52, 'bottom': 24},
-        'tooltip': {'trigger': 'axis'},
+        'tooltip': {'trigger': 'axis', ':formatter': TOOLTIP_TEXT},
         'xAxis': {'type': 'time', **AXIS_STYLE, 'splitLine': {'show': False}},
         'yAxis': {'type': 'value', 'min': 0, 'splitNumber': 3, **AXIS_STYLE},
         'series': [
-            {'type': 'line', 'name': 'Average power in W', 'data': [], 'showSymbol': False, 'step': 'end',
+            {'type': 'line', 'data': [], 'showSymbol': False, 'step': 'end',
              'markArea': {'silent': True, 'itemStyle': BLOCK_STYLE,
                           'label': {'position': 'top', 'color': '#14532d', 'fontSize': 11, 'fontWeight': 600},
                           'data': []}},
@@ -143,19 +149,21 @@ def power_blocks_graph() -> ui.echart:
 
 
 def energy_line_graph() -> ui.echart:
-    """Add the energy graph of the Energy block: the blocks above added up."""
+    """Add the energy graph of the Energy block: the blocks above added up.
+
+    draw_energy sets the unit (mWh or Wh) in the title. The tooltip shows the text that comes with each point.
+    """
     return ui.echart({
         'animation': False,
         'color': [ENERGY_COLOUR],
         'textStyle': {'fontFamily': FONT},
-        'title': {'text': 'Energy in Wh (the block areas added up)', 'left': 0, 'textStyle': SMALL_TITLE},
+        'title': {'text': ENERGY_LINE_TITLE.format(unit='mWh'), 'left': 0, 'textStyle': SMALL_TITLE},
         'grid': {'left': 50, 'right': 20, 'top': 44, 'bottom': 24},
-        'tooltip': {'trigger': 'axis'},
+        'tooltip': {'trigger': 'axis', ':formatter': TOOLTIP_TEXT},
         'xAxis': {'type': 'time', **AXIS_STYLE, 'splitLine': {'show': False}},
         'yAxis': {'type': 'value', 'min': 0, 'splitNumber': 3, **AXIS_STYLE},
         'series': [
-            {'type': 'line', 'name': 'Energy in Wh', 'data': [], 'showSymbol': False, 'lineStyle': {'width': 2},
-},
+            {'type': 'line', 'data': [], 'showSymbol': False, 'lineStyle': {'width': 2}},
         ],
     }).classes(ENERGY_HALF_STYLE)
 
@@ -338,19 +346,24 @@ def index() -> None:
         energy_wh = energy.total_wh(now)
         power_points, energy_points = energy.curves(now)
         start, end = energy.window(now)
+        watts_factor, watts_unit = energy.graph_unit(history.highest(power_points), 'W')
+        wh_factor, wh_unit = energy.graph_unit(energy_wh, 'Wh')
 
         energy_label.text = energy.energy_text(energy_wh)
         energy_kwh.text = energy.kwh_text(energy_wh)
         energy_hour.text = energy.level_hour_text(now)
         energy_note.text = energy.note_text(now)
         power_chart.options['series'][0]['markArea']['data'] = [
-            [{'xAxis': start_ms, 'yAxis': 0, 'name': f'+{block_wh:.3f} Wh'}, {'xAxis': end_ms, 'yAxis': block_watts}]
+            [{'xAxis': start_ms, 'yAxis': 0, 'name': f'+{block_wh:.3f} Wh'},
+             {'xAxis': end_ms, 'yAxis': block_watts * watts_factor}]
             for start_ms, end_ms, block_watts, block_wh, _ in energy.levels(now)]
         for chart in (power_chart, energy_chart):
             chart.options['xAxis']['min'] = start
             chart.options['xAxis']['max'] = end
-        power_chart.options['series'][0]['data'] = power_points
-        energy_chart.options['series'][0]['data'] = energy_points
+        power_chart.options['title']['text'] = POWER_BLOCKS_TITLE.format(unit=watts_unit)
+        energy_chart.options['title']['text'] = ENERGY_LINE_TITLE.format(unit=wh_unit)
+        power_chart.options['series'][0]['data'] = energy.graph_points(power_points, watts_factor, 'W')
+        energy_chart.options['series'][0]['data'] = energy.graph_points(energy_points, wh_factor, 'Wh')
         power_chart.update()
         energy_chart.update()
 

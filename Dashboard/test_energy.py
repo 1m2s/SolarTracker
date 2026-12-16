@@ -243,6 +243,32 @@ def test_a_minute_without_a_reading_ends_the_level():
     assert len(energy.levels(START + 180)) == 2
 
 
+def test_graph_unit_is_milli_below_1():
+    assert energy.graph_unit(0.0254, 'W') == (1000.0, 'mW')
+    assert energy.graph_unit(0.999, 'Wh') == (1000.0, 'mWh')
+    assert energy.graph_unit(None, 'W') == (1000.0, 'mW')
+    assert energy.graph_unit(1.0, 'W') == (1.0, 'W')
+    assert energy.graph_unit(6.0, 'Wh') == (1.0, 'Wh')
+
+
+def test_graph_points_are_in_the_unit_of_the_graph_with_a_tooltip_text():
+    points = [[1000.0, 0.0254], [2000.0, None], [3000.0, 1.25]]
+    assert energy.graph_points(points, 1000.0, 'W') == [[1000.0, 25.4, '25.4 mW'], [2000.0, None, ''],
+                                                         [3000.0, 1250.0, '1.25 W']]
+    assert energy.graph_points(points, 1.0, 'W')[0] == [1000.0, 0.0254, '25.4 mW']
+
+
+def test_energy_graph_points_rise_at_every_point_with_a_constant_small_power():
+    for second in range(330):
+        energy.add(START + second, SMALL_A0, SMALL_A1[0])
+    for now in (START + 330, START + 332):
+        _, energy_points = energy.curves(now)
+        factor, unit = energy.graph_unit(energy.total_wh(now), 'Wh')
+        assert unit == 'mWh'
+        values = [value for _, value, _ in energy.graph_points(energy_points, factor, 'Wh')]
+        assert all(later > earlier for earlier, later in zip(values, values[1:]))
+
+
 def test_window_is_at_least_ten_minutes_from_the_first_reading():
     assert energy.window(START) == (START * 1000.0, (START + 600.0) * 1000.0)
     energy.add(START, SUM_A0, SUM_A1)
