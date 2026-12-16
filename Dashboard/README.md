@@ -122,7 +122,7 @@ If `HDG` and `PAN` differ by more than 5°, the tracker was moved after power-on
 
 The left Nano asks the right Nano once per second. The right Nano finishes a new sum about every second (about every 2 s while the stepper turns), so a sum can show up twice. Sum ÷ 16 is the average reading, 0 to 1023.
 
-Panel voltage, current and power (`power.py`), with $U_{\text{ref}} = 5.0\ \text{V}$ (the Nano's reference voltage, assumed, not measured yet):
+Panel voltage, current and power (`power.py`), with $U_{\text{ref}} = 4.35\ \text{V}$ (the right Nano's 5V pin, measured with a multimeter on 16 Dec 2026 while powered as in normal use; with 5.0 V the dashboard showed 23.4 V where the multimeter showed 20.4 V):
 
 $$U = \frac{\text{A0}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{10\ \text{k}\Omega + 2.2\ \text{k}\Omega}{2.2\ \text{k}\Omega} \qquad I = \frac{\text{A1}}{16} \cdot \frac{U_{\text{ref}}}{1023} \cdot \frac{1}{\tfrac{1}{3}\ \Omega} \qquad P = U \cdot I$$
 

@@ -95,7 +95,7 @@ def test_curves_power_has_one_step_per_minute():
     add_seconds(0, 60)
     add_seconds(60, 120, 0)
     power_points, _ = energy.curves(START + 120.0)
-    assert power_points == [[START * 1000.0, approx(10.49, abs=0.01)],
+    assert power_points == [[START * 1000.0, approx(7.94, abs=0.01)],
                             [(START + 60.0) * 1000.0, 0.0],
                             [(START + 120.0) * 1000.0, 0.0]]
 
@@ -104,8 +104,8 @@ def test_curves_power_breaks_at_a_minute_without_a_reading():
     energy.add(START, SUM_A0, SUM_A1)
     energy.add(START + 130.0, SUM_A0, SUM_A1)
     power_points, _ = energy.curves(START + 130.0)
-    assert [value for _, value in power_points] == [approx(10.49, abs=0.01), None,
-                                                    approx(10.49, abs=0.01), approx(10.49, abs=0.01)]
+    assert [value for _, value in power_points] == [approx(7.94, abs=0.01), None,
+                                                    approx(7.94, abs=0.01), approx(7.94, abs=0.01)]
 
 
 def test_curves_energy_starts_at_0_and_ends_at_the_total():
