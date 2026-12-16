@@ -12,6 +12,9 @@ START = time.mktime((2026, 12, 13, 14, 26, 0, 0, 0, -1))
 SUM_A0 = 5705
 SUM_A1 = 1184
 WATTS = power.watts(power.volts(SUM_A0), power.amps(SUM_A1))
+SMALL_A0 = 1040
+SMALL_A1 = (20, 21)
+SMALL_WATTS = [power.watts(power.volts(SMALL_A0), power.amps(sum_a1)) for sum_a1 in SMALL_A1]
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +26,16 @@ def add_seconds(first: int, last: int, sum_a1: int = SUM_A1) -> None:
     """Add one reading per second from `first` to `last` seconds after START."""
     for second in range(first, last):
         energy.add(START + second, SUM_A0, sum_a1)
+
+
+def add_small_minutes(first: int, last: int) -> None:
+    """Add one reading per second for the minutes `first` to `last`, at about 1.5 V and 0.02 A (about 0.025 W).
+
+    The power wanders: the even minutes give about 0.0244 W, the odd minutes about 0.0257 W.
+    """
+    for minute in range(first, last):
+        for second in range(minute * 60, minute * 60 + 60):
+            energy.add(START + second, SMALL_A0, SMALL_A1[minute % 2])
 
 
 def test_no_reading_gives_no_energy_and_no_points():
@@ -140,6 +153,31 @@ def test_minutes_with_the_same_power_form_one_level():
     assert len(levels[0]) == 5
     assert levels[0][1] == (START + 180) * 1000
     assert levels[0][3] == approx(3 * WATTS / 60, abs=0.002)
+
+
+def test_blocks_keep_the_exact_power_and_energy():
+    add_small_minutes(0, 1)
+    _, _, block_watts, block_wh = energy.blocks(START + 60)[0]
+    assert block_watts == approx(SMALL_WATTS[0])
+    assert block_wh == approx(SMALL_WATTS[0] / 60)
+
+
+def test_a_small_power_that_wanders_a_little_forms_one_level_with_its_exact_energy():
+    add_small_minutes(0, 8)
+    assert 0.024 < SMALL_WATTS[0] < SMALL_WATTS[1] < 0.026
+    levels = energy.levels(START + 480)
+    assert len(levels) == 1
+    assert levels[0][3] == approx(4 * (SMALL_WATTS[0] + SMALL_WATTS[1]) / 60)
+    assert levels[0][3] == approx(0.0033, abs=0.0001)
+
+
+def test_energy_line_rises_at_every_point_with_a_constant_power():
+    for second in range(330):
+        energy.add(START + second, SMALL_A0, SMALL_A1[0])
+    _, energy_points = energy.curves(START + 330)
+    values = [value for _, value in energy_points]
+    assert len(values) == 7
+    assert all(later > earlier for earlier, later in zip(values, values[1:]))
 
 
 def test_a_power_change_starts_a_new_level():

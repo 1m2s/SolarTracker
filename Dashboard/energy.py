@@ -29,8 +29,6 @@ HOUR_H = 1.0
 MS_PER_S = 1000.0
 WH_PER_KWH = 1000.0
 MIN_WINDOW_S = 600.0
-WATT_DECIMALS = 2
-WH_DECIMALS = 3
 LEVEL_TOLERANCE = 0.1
 MIN_LEVEL_W = 0.01
 
@@ -100,7 +98,8 @@ def curves(now: float) -> tuple[list, list]:
 
     The average power of every minute in W (one point at the start of each
     minute and one at the end of the last) and the energy so far in Wh (one
-    point at the end of each minute, and one at `now`).
+    point at the end of each minute, and one at `now`). The values are not
+    rounded, so the energy line rises steadily even at a very small power.
     """
     first, means = minute_means()
     if first is None:
@@ -114,11 +113,11 @@ def curves(now: float) -> tuple[list, list]:
         seconds = minute_seconds(minute, first, now)
         energy += minute_wh(mean_watts, seconds)
         end = minute_start + seconds
-        power_points.append([minute_start * MS_PER_S, None if mean_watts is None else round(mean_watts, WATT_DECIMALS)])
-        energy_points.append([end * MS_PER_S, round(energy, WH_DECIMALS)])
+        power_points.append([minute_start * MS_PER_S, mean_watts])
+        energy_points.append([end * MS_PER_S, energy])
     power_points.append([end * MS_PER_S, power_points[-1][1]])
     if now > end:
-        energy_points.append([now * MS_PER_S, round(energy, WH_DECIMALS)])
+        energy_points.append([now * MS_PER_S, energy])
     return power_points, energy_points
 
 
@@ -126,6 +125,7 @@ def blocks(now: float) -> list:
     """Give back one block `[start ms, end ms, average power in W, energy in Wh]` for every minute with a reading.
 
     The area of a block (its power times its length in hours) is the energy of that minute.
+    The power and the energy are not rounded: levels() compares and adds up the exact values.
     """
     first, means = minute_means()
     if first is None:
@@ -137,7 +137,7 @@ def blocks(now: float) -> list:
         minute_start = first + minute * MINUTE_S
         seconds = minute_seconds(minute, first, now)
         result.append([minute_start * MS_PER_S, (minute_start + seconds) * MS_PER_S,
-                       round(mean_watts, WATT_DECIMALS), round(minute_wh(mean_watts, seconds), WH_DECIMALS)])
+                       mean_watts, minute_wh(mean_watts, seconds)])
     return result
 
 
@@ -148,6 +148,7 @@ def levels(now: float, full_only: bool = False) -> list:
     level's first minute. A minute without a reading ends the level. The energy of a level is the
     energy of its minutes added up; its power is the average power of its minutes, weighted by their length.
     The first power is the power of the level's first minute; it stays the same for the whole level.
+    Nothing is rounded: round only for showing.
     With `full_only`, the running minute is left out, so the levels do not change within a minute.
     """
     result = []
@@ -161,12 +162,10 @@ def levels(now: float, full_only: bool = False) -> list:
             level = result[-1]
             level[2] = (level[2] * (level[1] - level[0]) + block_watts * (end_ms - start_ms)) / (end_ms - level[0])
             level[1] = end_ms
-            level[3] = round(level[3] + block_wh, WH_DECIMALS)
+            level[3] += block_wh
         else:
             level_watts = block_watts
             result.append([start_ms, end_ms, block_watts, block_wh, block_watts])
-    for level in result:
-        level[2] = round(level[2], WATT_DECIMALS)
     return result
 
 
